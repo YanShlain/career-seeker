@@ -9,14 +9,31 @@ class JsonJobStore:
     def __init__(self, data_dir: Path) -> None:
         self._path = data_dir / "pipeline_jobs.json"
         self._lock = asyncio.Lock()
+        # The parsed file and the version of it on disk. Callers never change it in place.
+        self._cache: dict[str, dict] = {}
+        self._cached_version: tuple[int, int] | None = None
+
+    def _version(self) -> tuple[int, int] | None:
+        try:
+            st = self._path.stat()
+        except FileNotFoundError:
+            return None
+        return st.st_mtime_ns, st.st_size
 
     async def _read_map(self) -> dict[str, dict]:
+        """The stored jobs, parsed again only when the file changed (it is several MB)."""
         async with self._lock:
-            return read_json(self._path, {})
+            version = self._version()
+            if version is None or version != self._cached_version:
+                self._cache = read_json(self._path, {})
+                self._cached_version = version
+            return self._cache
 
     async def _write_map(self, data: dict[str, dict]) -> None:
         async with self._lock:
             write_json_atomic(self._path, data)
+            self._cache = data
+            self._cached_version = self._version()
 
     async def get_by_job_id(self, job_id: str) -> PipelineJob | None:
         data = await self._read_map()
@@ -35,13 +52,15 @@ class JsonJobStore:
 
     async def upsert_pipeline(self, job: PipelineJob) -> None:
         data = await self._read_map()
-        data[job.job_id] = job.model_dump(mode="json")
-        await self._write_map(data)
+        row = job.model_dump(mode="json")
+        # Every save rewrites the whole file, so skip it when nothing changed.
+        if data.get(job.job_id) != row:
+            await self._write_map({**data, job.job_id: row})
 
     async def merge_search_snapshot(
         self, jobs: list[Job], search_run_id: str
     ) -> list[Job]:
-        data = await self._read_map()
+        data = dict(await self._read_map())
         merged: list[Job] = []
         for job in jobs:
             existing = data.get(job.job_id)

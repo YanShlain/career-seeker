@@ -15,5 +15,6 @@ def write_json_atomic(path: Path, data: Any) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     with tmp.open("w", encoding="utf-8") as f:
-        json.dump(data, f, indent=2, default=str)
+        # One write: json.dump makes a separate small write for every value.
+        f.write(json.dumps(data, indent=2, default=str))
     os.replace(tmp, path)

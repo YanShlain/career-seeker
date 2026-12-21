@@ -141,7 +141,7 @@ Backend is layered (`backend/`):
 - `infrastructure/`: adapters.
   - `linkedin_mcp/client.py`: a hand-rolled streamable-HTTP MCP client (initialize handshake, SSE parsing, reconnect on a 404 session, `isError` raised as `McpClientError`).
   - `linkedin_mcp/gateway.py`: `McpLinkedInGateway` parses the server's **page-text** output (profile sections, job-posting sections) into entities, and detects bot checks and session errors. `MockLinkedInGateway` returns canned data.
-  - `json/`: JSON-file stores under `DATA_DIR`, all written through `atomic.write_json_atomic`.
+  - `json/`: JSON-file stores under `DATA_DIR`, all written through `atomic.write_json_atomic`. Every save rewrites the whole file (several MB), so `JsonJobStore` keeps the parsed file until its mtime or size changes and skips saves that change nothing.
   - `scoring/`: `RulesMatchScorer` (whole-phrase skill matching), the only scorer.
 - `api/`: FastAPI routers, request/response models, and `RequestLoggingMiddleware`. `api/dependencies.py` is the composition root: `lru_cache` singletons pick mock vs real gateway from `settings.mock_mcp`. Any new cached dependency **must** be added to `reset_dependencies()`, or tests will leak state between runs.
 
