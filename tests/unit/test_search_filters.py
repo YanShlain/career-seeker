@@ -40,12 +40,12 @@ def test_edge_min_score_rejected(score):
         SearchFilters(keywords="x", min_match_score=score)
 
 
-@pytest.mark.parametrize("pages", [1, 5])
+@pytest.mark.parametrize("pages", [1, 10])
 def test_edge_max_pages_accepted(pages):
     assert SearchFilters(keywords="x", max_pages=pages).max_pages == pages
 
 
-@pytest.mark.parametrize("pages", [0, 6, -1, "5; rm", None])
+@pytest.mark.parametrize("pages", [0, 11, -1, "5; rm", None])
 def test_edge_max_pages_rejected(pages):
     with pytest.raises(ValidationError):
         SearchFilters(keywords="x", max_pages=pages)

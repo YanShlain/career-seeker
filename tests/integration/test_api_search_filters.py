@@ -105,8 +105,8 @@ def test_edge_min_score_bounds(client):
 
 def test_edge_page_and_age_bounds(client):
     assert _search(client, max_pages=1).status_code == 200
-    assert _search(client, max_pages=5).status_code == 200
-    for bad in (0, 6):
+    assert _search(client, max_pages=10).status_code == 200
+    for bad in (0, 11):
         assert _search(client, max_pages=bad).status_code == 422
     assert _search(client, max_days_old=1).status_code == 200
     for bad in (0, -3):
@@ -123,7 +123,7 @@ def test_risk_fm1_invalid_values_rejected_nothing_stored(client, gateway_calls):
     """FM-1: invalid values give 422, the gateway is not called, the pipeline is untouched."""
     bad_bodies: list[dict[str, Any]] = [
         {"max_pages": 0},
-        {"max_pages": 6},
+        {"max_pages": 11},
         {"max_days_old": 0},
         {"min_match_score": 101},
         {"work_type": ["remote"]},

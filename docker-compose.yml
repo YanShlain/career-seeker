@@ -18,7 +18,7 @@ x-linkedin-mcp: &linkedin-mcp
 services:
   linkedin-mcp:
     <<: *linkedin-mcp
-    command: ["--transport", "streamable-http", "--host", "0.0.0.0", "--port", "3001", "--path", "/mcp"]
+    command: ["--transport", "streamable-http", "--host", "0.0.0.0", "--port", "3001", "--path", "/mcp", "--tool-timeout", "300"]
     environment:
       # Not published to the host; only the backend talks to it. Must be 32+ characters.
       LINKEDIN_MCP_HTTP_TOKEN: ${MCP_TOKEN:-compose-internal-linkedin-mcp-token}

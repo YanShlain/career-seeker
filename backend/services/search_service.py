@@ -77,6 +77,10 @@ class SearchRun:
     top_applicant_cards: set[tuple[str, str]] | None = None
     # Messages for the user about how LinkedIn ran the search.
     warnings: list[str] = field(default_factory=list)
+    # Whether LinkedIn has further pages; None when it did not say.
+    has_more: bool | None = None
+    # "Load more": the earlier pages were just checked, so never refetch a stored posting.
+    reuse_stored: bool = False
 
     def keeps(self, job: Job) -> bool:
         age = parse_age_days(job.published)
@@ -130,7 +134,9 @@ class SearchService:
             shown.extend(chunk.jobs)
         return sort_jobs(shown)
 
-    async def start(self, filters: dict, profile: ProfileSnapshot | None = None) -> SearchRun:
+    async def start(
+        self, filters: dict, profile: ProfileSnapshot | None = None, reuse_stored: bool = False
+    ) -> SearchRun:
         """Session, profile and the LinkedIn search: the fast part, before any job is fetched."""
         try:
             await self._gateway.ensure_session()
@@ -156,6 +162,8 @@ class SearchService:
             work_types=filters.get("work_type"),
             top_applicant_cards=getattr(job_ids, "top_applicant_cards", None),
             warnings=getattr(job_ids, "warnings", []),
+            has_more=getattr(job_ids, "has_more", None),
+            reuse_stored=reuse_stored,
         )
 
     async def iter_chunks(
@@ -168,7 +176,9 @@ class SearchService:
                 batch: list[Job] = []
                 for job_id in run.job_ids[start : start + chunk_size]:
                     stored = await self._jobs.get_by_job_id(job_id)
-                    job = self._reusable(stored) or await self._gateway.get_job_details(job_id)
+                    # A stored job without text was never read properly: always fetch it again.
+                    reuse = run.reuse_stored and bool(stored and stored.description)
+                    job = self._reusable(stored, force=reuse) or await self._gateway.get_job_details(job_id)
                     if stored and not job.description:
                         # Empty refetch (page came back without text): keep what is stored.
                         job = self._reusable(stored, force=True) or job

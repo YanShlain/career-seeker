@@ -318,6 +318,15 @@ def _dropped_filters(result: Any) -> list[str]:
     return [n.strip() for n in match.group(1).split(",")] if match else ["unnamed"]
 
 
+# Why the MCP server stopped paging -> whether LinkedIn has further pages.
+_HAS_MORE = {"max_pages": True, "time_budget": True, "complete": False, "no_new_ids": False}
+
+
+def _pagination(result: Any) -> dict[str, Any]:
+    pagination = result.get("pagination") if isinstance(result, dict) else None
+    return pagination if isinstance(pagination, dict) else {}
+
+
 def _location_in_keywords(args: dict[str, Any]) -> dict[str, Any]:
     """LinkedIn's redesigned search drops the `location` parameter and reads the place
     from the words of the query instead ("python developer in Lyon"), as the MCP server's
@@ -378,6 +387,13 @@ class McpLinkedInGateway:
                 f"LinkedIn ignored these filters: {', '.join(others)}. "
                 "Results are broader than you asked for."
             )
+        pagination = _pagination(result)
+        reason = pagination.get("reason")
+        if reason == "time_budget":
+            warnings.append(
+                f"LinkedIn was slow: only {pagination.get('pages_fetched')} of "
+                f"{args['max_pages']} pages were read before the time limit."
+            )
         for warning in warnings:
             logger.warning(warning)
 
@@ -394,6 +410,7 @@ class McpLinkedInGateway:
             [str(x.get("job_id") or x.get("id", "")) if isinstance(x, dict) else str(x) for x in ids],
             cards,
             warnings,
+            _HAS_MORE.get(str(reason)),
         )
 
     async def _call_search(self, args: dict[str, Any]) -> Any:

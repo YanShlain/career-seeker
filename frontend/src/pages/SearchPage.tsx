@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api, type JobRow } from "../api/client";
 import { DetailsPanel } from "../components/DetailsPanel";
 import { JobTable } from "../components/JobTable";
-import { useSearch } from "../state/SearchContext";
+import { MAX_PAGES, useSearch } from "../state/SearchContext";
 
 /** 83_400 ms -> "01:23"; past an hour the minutes keep counting ("75:02"). */
 function formatDuration(ms: number): string {
@@ -40,7 +40,9 @@ export function SearchPage() {
     progress,
     elapsedMs,
     stopped,
+    lastRun,
     runSearch,
+    loadMore,
     stopSearch,
   } = useSearch();
   const [selectedJob, setSelectedJob] = useState<JobRow | null>(null);
@@ -194,7 +196,7 @@ export function SearchPage() {
                 data-testid="max-pages"
                 type="number"
                 min={1}
-                max={5}
+                max={MAX_PAGES}
                 value={maxPages}
                 onChange={(e) => setMaxPages(e.target.value)}
               />
@@ -247,6 +249,23 @@ export function SearchPage() {
             onExcludePosition={excludePosition}
           />
         </div>
+        {lastRun && !loading && (
+          <div className="load-more">
+            {lastRun.hasMore === false ? (
+              <span data-testid="load-more-end">LinkedIn has no more results for this search</span>
+            ) : lastRun.filters.max_pages >= MAX_PAGES ? (
+              <span data-testid="load-more-end">Reached the limit of {MAX_PAGES} pages</span>
+            ) : (
+              <button
+                data-testid="load-more-button"
+                onClick={loadMore}
+                title="Read more LinkedIn result pages for the same search and add the new jobs"
+              >
+                Load more
+              </button>
+            )}
+          </div>
+        )}
       </div>
       <DetailsPanel
         job={selectedJob}

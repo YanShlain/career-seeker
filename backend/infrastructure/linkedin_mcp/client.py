@@ -30,13 +30,18 @@ def _transport_error(exc: httpx.RequestError, url: str) -> McpClientError:
     )
 
 
+# Must outlast the MCP server's own limit (--tool-timeout 300 in docker-compose.yml): a
+# 10-page search takes over two minutes.
+DEFAULT_TIMEOUT_SECONDS = 330.0
+
+
 class McpHttpClient:
     """JSON-RPC client for MCP Streamable HTTP transport."""
 
     def __init__(
         self,
         base_url: str,
-        timeout: float = 120.0,
+        timeout: float = DEFAULT_TIMEOUT_SECONDS,
         transport: httpx.AsyncBaseTransport | None = None,
         token: str | None = None,
     ) -> None:

@@ -91,7 +91,7 @@ def test_edge_second_search_replaces_the_first(client: TestClient) -> None:
 
 def test_edge_invalid_search_body_is_not_stored(client: TestClient) -> None:
     # Given nothing stored, When a 422 search is sent, Then nothing is stored
-    assert client.post(SEARCH, json={"keywords": "bad", "max_pages": 9}).status_code == 422
+    assert client.post(SEARCH, json={"keywords": "bad", "max_pages": 11}).status_code == 422
     assert _last(client) is None
     # Given a valid last search, When a 422 search is sent, Then the valid one stays
     assert client.post(SEARCH, json=BERLIN).status_code == 200

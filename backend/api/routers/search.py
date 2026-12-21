@@ -58,7 +58,7 @@ def _line(event: dict) -> bytes:
     return (json.dumps(event) + "\n").encode()
 
 
-async def _stream(svc: SearchService, filters: dict, profile=None) -> StreamingResponse:
+async def _stream(svc: SearchService, filters: dict, load_more: bool = False) -> StreamingResponse:
     """NDJSON, one event per line: start, chunk..., then done or error.
 
     The session check and the LinkedIn search run before the response starts, so
@@ -70,7 +70,7 @@ async def _stream(svc: SearchService, filters: dict, profile=None) -> StreamingR
     and a LinkedIn page load in progress is abandoned. Jobs already fetched stay stored.
     """
     try:
-        run = await svc.start(filters, profile)
+        run = await svc.start(filters, reuse_stored=load_more)
     except SearchServiceError as e:
         raise _http_error(e) from e
 
@@ -78,6 +78,8 @@ async def _stream(svc: SearchService, filters: dict, profile=None) -> StreamingR
         start: dict = {"type": "start", "total": len(run.job_ids)}
         if run.warnings:
             start["warnings"] = run.warnings
+        if run.has_more is not None:
+            start["has_more"] = run.has_more
         yield _line(start)
         processed = 0
         try:
@@ -103,14 +105,19 @@ async def _stream(svc: SearchService, filters: dict, profile=None) -> StreamingR
 
 
 @router.post("/", response_model=list[JobRow])
-async def run_search(body: SearchRequest, request: Request):
-    """Plain JSON by default; with `Accept: application/x-ndjson` results stream in chunks."""
+async def run_search(body: SearchRequest, request: Request, load_more: bool = False):
+    """Plain JSON by default; with `Accept: application/x-ndjson` results stream in chunks.
+
+    `load_more=true` (streamed only) continues the search the user just ran with a higher
+    `max_pages`: stored postings are reused, and it is not saved as the last search.
+    """
     svc = get_search_service()
     filters = body.model_dump()
     # Only a validated body is stored; a search that fails later is still the last one used.
-    await get_sqlite_store().save_last_search(body.model_dump(mode="json"))
+    if not load_more:
+        await get_sqlite_store().save_last_search(body.model_dump(mode="json"))
     if _wants_stream(request):
-        return await _stream(svc, filters)
+        return await _stream(svc, filters, load_more)
     try:
         jobs = await svc.run_search(filters)
     except SearchServiceError as e:

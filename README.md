@@ -73,7 +73,7 @@ The backend is the only component that talks to the LinkedIn MCP server. Run the
 uvx mcp-server-linkedin@4.31.0 --login
 
 # Server (keep this terminal open)
-uvx mcp-server-linkedin@4.31.0 --transport streamable-http --host 127.0.0.1 --port 3001 --path /mcp
+uvx mcp-server-linkedin@4.31.0 --transport streamable-http --host 127.0.0.1 --port 3001 --path /mcp --tool-timeout 300
 ```
 
 Version 4.31 or newer is needed: older releases return no job IDs from LinkedIn's redesigned job search. The old `stickerdaniel/linkedin-mcp-server` Docker image is no longer used; on Windows it can't start Chromium on a bind-mounted profile directory.
@@ -218,13 +218,13 @@ curl -s -X POST http://localhost:8000/api/v1/search/ \
 | `max_days_old` | 1-365 or `null` | 7 |
 | `min_match_score` | 0-100 or `null` | 60 |
 | `work_type` | list of `"on-site"`, `"hybrid"`; `[]` or `null` = any | both |
-| `max_pages` | 1-5 | 3 |
+| `max_pages` | 1-10 | 3 |
 
 Every job on the requested pages is fetched (about 25 per page). Jobs hidden by the filters are still stored in the pipeline. Results are sorted newest first, then by match score.
 
 **Location and LinkedIn's redesigned search.** That search ignores the location parameter (the MCP server reports `filters_dropped`). The backend then searches again with `in <location>` appended to the keywords (this also works with boolean `OR` / `NOT` strings), and keeps doing so until restart. The streamed `start` event then carries `"warnings": [...]`, which the UI shows above the results; other dropped filters are reported the same way. The plain JSON response has no warnings.
 
-**Streamed results.** Send `Accept: application/x-ndjson` to `POST /search/` to get results in chunks while jobs are still being fetched (the UI does this). Each line is one JSON event: `{"type":"start","total":N}` (plus `"warnings"` when there are any), then `{"type":"chunk","jobs":[...],"processed":k,"total":N}` every 5 jobs (only the jobs that pass the filters), then `{"type":"done"}` or `{"type":"error","error":code,"message":...}`. Failures before the first line (expired session, MCP down, invalid filters) are normal HTTP errors. Without that header the response is the usual JSON list.
+**Streamed results.** Send `Accept: application/x-ndjson` to `POST /search/` to get results in chunks while jobs are still being fetched (the UI does this). Each line is one JSON event: `{"type":"start","total":N}` (plus `"warnings"` when there are any, and `"has_more"` when LinkedIn said whether it has further pages), then `{"type":"chunk","jobs":[...],"processed":k,"total":N}` every 5 jobs (only the jobs that pass the filters), then `{"type":"done"}` or `{"type":"error","error":code,"message":...}`. Failures before the first line (expired session, MCP down, invalid filters) are normal HTTP errors. Without that header the response is the usual JSON list.
 
 ```bash
 curl -N -X POST http://localhost:8000/api/v1/search/ \
@@ -239,6 +239,8 @@ curl -s -X POST http://localhost:8000/api/v1/search/ \
 ```
 
 In the UI, the Search page has inputs for max age (days), min match score, on-site / hybrid checkboxes and pages, and opens filled with the last search.
+
+**Load more.** The button under the results runs the same search with 2 more pages (up to 10) and adds the new jobs to the table. It calls `POST /search/?load_more=true`, which reuses the jobs already stored instead of fetching them again and does not change the last search.
 
 **Last search.** `POST /search/` stores its (validated) body as the last search. `GET /search/last` returns it, or `null` when there is none:
 

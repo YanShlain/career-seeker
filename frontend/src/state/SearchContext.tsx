@@ -35,6 +35,21 @@ const DEFAULT_KEYWORDS =
   "NOT (Researcher OR PhD OR Intern)";
 const DEFAULT_LOCATION = "Central District, Israel";
 
+/** The most result pages one search can read (the MCP server's own limit). */
+export const MAX_PAGES = 10;
+const LOAD_MORE_PAGES = 2;
+
+/** Rows by job id: a job returned again replaces its row. */
+function mergeRows(prev: JobRow[], jobs: JobRow[]): JobRow[] {
+  return [...new Map([...prev, ...jobs].map((r) => [r.job_id, r])).values()];
+}
+
+/** The filters of the last search LinkedIn answered, and whether it has further pages. */
+interface LastRun {
+  filters: SearchFilters;
+  hasMore: boolean | null;
+}
+
 type Setter<T> = Dispatch<SetStateAction<T>>;
 
 export interface SearchState {
@@ -62,7 +77,10 @@ export interface SearchState {
   elapsedMs: number | null;
   /** True when the user pressed Stop on the last search. */
   stopped: boolean;
+  lastRun: LastRun | null;
   runSearch: () => Promise<void>;
+  /** Runs the last search again with more pages and adds the new jobs to the table. */
+  loadMore: () => Promise<void>;
   stopSearch: () => void;
 }
 
@@ -87,6 +105,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [progress, setProgress] = useState<SearchProgress | null>(null);
   const [elapsedMs, setElapsedMs] = useState<number | null>(null);
   const [stopped, setStopped] = useState(false);
+  const [lastRun, setLastRun] = useState<LastRun | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
   // Closing the app stops a running search, so the backend does not keep fetching for nobody.
@@ -128,15 +147,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const numOrNull = (v: string) => (v.trim() === "" ? null : Number(v));
 
   /** Rows appear chunk by chunk while the backend fetches jobs; the table stays sorted. */
-  const runSearch = async () => {
-    const filters: SearchFilters = {
-      keywords,
-      location: location || null,
-      max_days_old: numOrNull(maxDays),
-      min_match_score: numOrNull(minScore),
-      work_type: [...(onsite ? (["on-site"] as const) : []), ...(hybrid ? (["hybrid"] as const) : [])],
-      max_pages: numOrNull(maxPages) ?? 1,
-    };
+  const run = async (filters: SearchFilters, stream: typeof api.searchStream) => {
     const ctrl = new AbortController();
     abortRef.current = ctrl;
     setLoading(true);
@@ -144,15 +155,17 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setError(null);
     setWarnings([]);
     setProgress(null);
-    setRows([]);
     try {
       await api.ensureSession(ctrl.signal);
-      await api.searchStream(
+      await stream(
         { ...filters },
-        (jobs, p, w) => {
-          if (w) setWarnings(w);
+        (jobs, p, start) => {
+          if (start) {
+            setWarnings(start.warnings ?? []);
+            setLastRun({ filters, hasMore: start.has_more ?? null });
+          }
           setProgress(p);
-          if (jobs.length) setRows((prev) => sortRows([...prev, ...jobs]));
+          if (jobs.length) setRows((prev) => sortRows(mergeRows(prev, jobs)));
         },
         ctrl.signal
       );
@@ -164,6 +177,28 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       if (abortRef.current === ctrl) abortRef.current = null;
       setLoading(false);
     }
+  };
+
+  const runSearch = async () => {
+    const filters: SearchFilters = {
+      keywords,
+      location: location || null,
+      max_days_old: numOrNull(maxDays),
+      min_match_score: numOrNull(minScore),
+      work_type: [...(onsite ? (["on-site"] as const) : []), ...(hybrid ? (["hybrid"] as const) : [])],
+      max_pages: numOrNull(maxPages) ?? 1,
+    };
+    setRows([]);
+    setLastRun(null);
+    await run(filters, api.searchStream);
+  };
+
+  // Uses the filters of that search, not the form, which may have been edited since.
+  const loadMore = async () => {
+    if (!lastRun) return;
+    const { filters } = lastRun;
+    const max_pages = Math.min(filters.max_pages + LOAD_MORE_PAGES, MAX_PAGES);
+    await run({ ...filters, max_pages }, api.loadMoreStream);
   };
 
   /** Closes the search request; the backend then stops fetching jobs from LinkedIn. */
@@ -193,7 +228,9 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     progress,
     elapsedMs,
     stopped,
+    lastRun,
     runSearch,
+    loadMore,
     stopSearch,
   };
   return <SearchContext.Provider value={value}>{children}</SearchContext.Provider>;

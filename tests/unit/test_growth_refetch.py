@@ -148,3 +148,19 @@ async def test_risk_fm9_empty_refetch_keeps_description_and_state() -> None:
     assert [e.id for e in stored.interviews] == ["ev1"]
     assert stored.headcount_growth_pct is None
     assert stored.fast_growing is False
+
+
+async def test_load_more_reuses_every_stored_job_with_text() -> None:
+    """Load more reads the earlier pages again, but fetches only jobs not stored with text."""
+    store = _Store()
+    await store.upsert_pipeline(PipelineJob(job_id="a", position="A", description=BLOCK_88))
+    await store.upsert_pipeline(PipelineJob(job_id="b", position="B", description="plain text"))
+    await store.upsert_pipeline(PipelineJob(job_id="c", position="C", description=""))
+    gateway = _Gateway(["a", "b", "c", "new"])
+    svc = _service(store, gateway)
+
+    run = await svc.start(dict(_NO_FILTERS), reuse_stored=True)
+    shown = [j.job_id async for chunk in svc.iter_chunks(run) for j in chunk.jobs]
+
+    assert gateway.fetched == ["c", "new"]
+    assert shown == ["a", "b", "c", "new"]

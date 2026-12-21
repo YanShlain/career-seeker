@@ -71,5 +71,5 @@ def test_risk_failure_while_fetching_is_an_error_event(client, monkeypatch):
 
 
 def test_edge_invalid_filters_are_422_not_a_stream(client):
-    resp = client.post(SEARCH, json={"keywords": "engineer", "max_pages": 6}, headers=STREAM)
+    resp = client.post(SEARCH, json={"keywords": "engineer", "max_pages": 11}, headers=STREAM)
     assert resp.status_code == 422
