@@ -1,0 +1,64 @@
+from functools import lru_cache
+from pathlib import Path
+
+from backend.config import settings
+from backend.infrastructure.json.job_store import JsonJobStore
+from backend.infrastructure.linkedin_mcp.gateway import McpLinkedInGateway, MockLinkedInGateway
+from backend.infrastructure.scoring.rules_scorer import RulesMatchScorer
+from backend.infrastructure.sqlite.store import DB_FILE, SqliteStore
+from backend.services.pipeline_service import PipelineService
+from backend.services.search_service import SearchService
+
+
+@lru_cache
+def get_data_dir() -> Path:
+    d = settings.data_dir
+    d.mkdir(parents=True, exist_ok=True)
+    return d
+
+
+@lru_cache
+def get_job_store() -> JsonJobStore:
+    return JsonJobStore(get_data_dir())
+
+
+@lru_cache
+def get_sqlite_store() -> SqliteStore:
+    return SqliteStore(get_data_dir() / DB_FILE)
+
+
+@lru_cache
+def get_gateway() -> McpLinkedInGateway | MockLinkedInGateway:
+    if settings.mock_mcp:
+        return MockLinkedInGateway()
+    return McpLinkedInGateway(settings.mcp_base_url)
+
+
+@lru_cache
+def get_rules_scorer() -> RulesMatchScorer:
+    return RulesMatchScorer()
+
+
+@lru_cache
+def get_pipeline_service() -> PipelineService:
+    return PipelineService(get_job_store(), get_sqlite_store())
+
+
+def get_search_service() -> SearchService:
+    return SearchService(
+        get_job_store(),
+        get_sqlite_store(),
+        get_gateway(),
+        get_rules_scorer(),
+        get_pipeline_service(),
+    )
+
+
+def reset_dependencies() -> None:
+    """Clear cached singletons (tests and hot reload)."""
+    get_data_dir.cache_clear()
+    get_job_store.cache_clear()
+    get_sqlite_store.cache_clear()
+    get_gateway.cache_clear()
+    get_rules_scorer.cache_clear()
+    get_pipeline_service.cache_clear()
