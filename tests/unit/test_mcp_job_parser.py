@@ -1,3 +1,5 @@
+import pytest
+
 from backend.infrastructure.linkedin_mcp.gateway import _job_from_raw, _parse_job_posting_section
 
 SAMPLE_POSTING = """Dropit
@@ -40,3 +42,28 @@ def test_job_from_raw_sections():
     assert "Principal Data Scientist" in job.position
     assert job.location == "Tel Aviv District, Israel"
     assert job.published == "2 days ago"
+
+
+def _applied(posting: str, **raw) -> bool | None:
+    return _job_from_raw("1", {"sections": {"job_posting": posting}, **raw}).already_applied
+
+
+@pytest.mark.parametrize("line", ["Applied", "Applied 2 days ago", "Applied on Dec 3, 2026"])
+def test_applied_status_read_from_page_text(line):
+    assert _applied(SAMPLE_POSTING.replace("Apply\n", f"{line}\n")) is True
+
+
+def test_not_applied_is_unknown():
+    assert _applied(SAMPLE_POSTING) is None
+
+
+def test_applied_in_company_title_or_description_is_not_a_status():
+    posting = SAMPLE_POSTING.replace("Dropit", "Applied").replace(
+        "Principal Data Scientist", "Applied Scientist"
+    )
+    assert _applied(posting + "\nApplied 3 methods\n") is None
+
+
+def test_structured_applied_status_wins_over_page_text():
+    posting = SAMPLE_POSTING.replace("Apply\n", "Applied 2 days ago\n")
+    assert _applied(posting, already_applied=False) is False

@@ -31,6 +31,9 @@ _UI_LINE_PREFIXES = (
     "Your feedback",
 )
 _WORKPLACE_TYPES = ("Remote", "Hybrid", "On-site", "Onsite")
+# LinkedIn's own status line: "Applied", "Applied 2 days ago", "Applied on Dec 3".
+# Must not match a title or company such as "Applied Scientist".
+_APPLIED_RE = re.compile(r"applied(?: \d| on |$)", re.IGNORECASE)
 
 
 def _meaningful_lines(text: str) -> list[str]:
@@ -58,6 +61,7 @@ def _parse_job_posting_section(text: str) -> dict[str, Any]:
     applicant_count: str | None = None
     work_parts: list[str] = []
     easy_apply = "easy apply" in text.lower()
+    already_applied: bool | None = None
 
     idx = 1
     if idx < len(lines) and "·" not in lines[idx] and lines[idx] not in _WORKPLACE_TYPES + ("Full-time", "Part-time", "Contract"):
@@ -84,6 +88,8 @@ def _parse_job_posting_section(text: str) -> dict[str, Any]:
             continue
         if line.startswith("About the job"):
             break
+        if _APPLIED_RE.match(line):
+            already_applied = True
 
     description = ""
     if "About the job" in text:
@@ -100,6 +106,7 @@ def _parse_job_posting_section(text: str) -> dict[str, Any]:
         "work_type": ", ".join(work_parts),
         "description": description,
         "easy_apply": easy_apply,
+        "already_applied": already_applied,
     }
 
 
@@ -258,7 +265,9 @@ def _job_from_raw(job_id: str, raw: dict[str, Any]) -> Job:
         url=url,
         description=str(raw.get("description") or parsed.get("description") or ""),
         easy_apply=bool(raw.get("easy_apply") or parsed.get("easy_apply")),
-        already_applied=raw.get("already_applied") if "already_applied" in raw else None,
+        already_applied=(
+            raw["already_applied"] if "already_applied" in raw else parsed.get("already_applied")
+        ),
     )
 
 
