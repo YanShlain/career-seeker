@@ -1,7 +1,9 @@
+import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type JobRow } from "../api/client";
 import { DetailsPanel } from "../components/DetailsPanel";
 import { JobTable } from "../components/JobTable";
+import { RecentInput } from "../components/RecentInput";
 import { MAX_PAGES, useSearch } from "../state/SearchContext";
 
 /** 83_400 ms -> "01:23"; past an hour the minutes keep counting ("75:02"). */
@@ -45,6 +47,7 @@ export function SearchPage() {
     loadMore,
     stopSearch,
   } = useSearch();
+  const recent = useQuery({ queryKey: ["recent-searches"], queryFn: api.getRecentSearches });
   const [selectedJob, setSelectedJob] = useState<JobRow | null>(null);
 
   // Back from the Pipeline page: bring kept rows in step with stages changed there.
@@ -148,24 +151,22 @@ export function SearchPage() {
         ))}
         <div className="search-form">
           <div className="form-row text-row">
-            <label className="field">
-              <span>Keywords</span>
-              <input
-                data-testid="search-keywords"
-                placeholder="Keywords"
-                value={keywords}
-                onChange={(e) => setKeywords(e.target.value)}
-              />
-            </label>
-            <label className="field">
-              <span>Location</span>
-              <input
-                data-testid="search-location"
-                placeholder="Location"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-              />
-            </label>
+            <RecentInput
+              id="search-keywords"
+              label="Keywords"
+              value={keywords}
+              onChange={setKeywords}
+              options={recent.data?.keywords ?? []}
+              onOpen={recent.refetch}
+            />
+            <RecentInput
+              id="search-location"
+              label="Location"
+              value={location}
+              onChange={setLocation}
+              options={recent.data?.locations ?? []}
+              onOpen={recent.refetch}
+            />
           </div>
           <div className="form-row">
             <label className="field">

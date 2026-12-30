@@ -8,7 +8,17 @@ interface Props {
   onClose: () => void;
 }
 
-const STAGES = ["applied", "screening", "interview", "offer", "hired", "withdrawn", "rejected"];
+const STAGES = [
+  "applied",
+  "screening",
+  "interview",
+  "offer",
+  "hired",
+  "withdrawn",
+  "rejected",
+  "closed",
+  "no_response",
+];
 
 export function DetailsPanel({ job, onUpdated, onClose }: Props) {
   const [notes, setNotes] = useState("");
@@ -104,7 +114,7 @@ export function DetailsPanel({ job, onUpdated, onClose }: Props) {
           )}
           {STAGES.map((s) => (
             <option key={s} value={s}>
-              {s}
+              {s.replace("_", " ")}
             </option>
           ))}
         </select>

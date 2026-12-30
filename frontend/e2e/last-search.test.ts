@@ -28,7 +28,7 @@ async function reloadWithRealLastSearch(page: Page) {
   expect((await loaded).status()).toBe(200);
 }
 
-test("scenario 16 / Flow 1: after a reload the form shows exactly the last search", async ({
+test("scenario 16 / Flow 1: after a reload keywords, score and pages come from the last search, the rest from the defaults", async ({
   page,
 }) => {
   await stubLastAsNull(page);
@@ -45,16 +45,16 @@ test("scenario 16 / Flow 1: after a reload the form shows exactly the last searc
   await reloadWithRealLastSearch(page);
 
   await expect(page.getByTestId("search-keywords")).toHaveValue("last-search-e2e");
-  await expect(page.getByTestId("search-location")).toHaveValue("Haifa");
-  await expect(page.getByTestId("max-days")).toHaveValue("3");
+  await expect(page.getByTestId("search-location")).toHaveValue("Israel");
+  await expect(page.getByTestId("max-days")).toHaveValue("30");
   await expect(page.getByTestId("min-score")).toHaveValue("25");
   await expect(page.getByTestId("max-pages")).toHaveValue("2");
   await expect(page.getByTestId("work-onsite")).not.toBeChecked();
-  await expect(page.getByTestId("work-hybrid")).toBeChecked();
+  await expect(page.getByTestId("work-hybrid")).not.toBeChecked();
   await expect(page.getByRole("button", { name: "Save search" })).toHaveCount(0);
 });
 
-test("Flow 1: cleared age, score and location come back empty, both work types checked", async ({
+test("Flow 1: a cleared score comes back empty; location, age and work type return to the defaults", async ({
   page,
 }) => {
   await stubLastAsNull(page);
@@ -71,12 +71,12 @@ test("Flow 1: cleared age, score and location come back empty, both work types c
   await reloadWithRealLastSearch(page);
 
   await expect(page.getByTestId("search-keywords")).toHaveValue("last-search-e2e-nulls");
-  await expect(page.getByTestId("search-location")).toHaveValue("");
-  await expect(page.getByTestId("max-days")).toHaveValue("");
+  await expect(page.getByTestId("search-location")).toHaveValue("Israel");
+  await expect(page.getByTestId("max-days")).toHaveValue("30");
   await expect(page.getByTestId("min-score")).toHaveValue("");
   await expect(page.getByTestId("max-pages")).toHaveValue("1");
-  await expect(page.getByTestId("work-onsite")).toBeChecked();
-  await expect(page.getByTestId("work-hybrid")).toBeChecked();
+  await expect(page.getByTestId("work-onsite")).not.toBeChecked();
+  await expect(page.getByTestId("work-hybrid")).not.toBeChecked();
 });
 
 test("Flow 1: a failing last-search call keeps the defaults and shows no error", async ({ page }) => {
@@ -92,10 +92,10 @@ test("Flow 1: a failing last-search call keeps the defaults and shows no error",
   await page.goto("/");
   await expect.poll(() => calls).toBeGreaterThan(0);
 
-  await expect(page.getByTestId("max-days")).toHaveValue("7");
+  await expect(page.getByTestId("max-days")).toHaveValue("30");
   await expect(page.getByTestId("min-score")).toHaveValue("60");
   await expect(page.getByTestId("max-pages")).toHaveValue("3");
-  await expect(page.getByTestId("work-onsite")).toBeChecked();
-  await expect(page.getByTestId("work-hybrid")).toBeChecked();
+  await expect(page.getByTestId("work-onsite")).not.toBeChecked();
+  await expect(page.getByTestId("work-hybrid")).not.toBeChecked();
   await expect(page.locator(".error")).toHaveCount(0);
 });

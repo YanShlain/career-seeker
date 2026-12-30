@@ -33,7 +33,7 @@ const DEFAULT_KEYWORDS =
   '"Developer" OR "Team Lead" OR "Team Leader" OR "Software Engineering Manager" OR ' +
   '"SW Engineer" OR "Full Stack Engineer" OR "Back End Developer") ' +
   "NOT (Researcher OR PhD OR Intern)";
-const DEFAULT_LOCATION = "Central District, Israel";
+const DEFAULT_LOCATION = "Israel";
 
 /** The most result pages one search can read (the MCP server's own limit). */
 export const MAX_PAGES = 10;
@@ -93,10 +93,10 @@ const SearchContext = createContext<SearchState | null>(null);
 export function SearchProvider({ children }: { children: ReactNode }) {
   const [keywords, setKeywords] = useState(DEFAULT_KEYWORDS);
   const [location, setLocation] = useState(DEFAULT_LOCATION);
-  const [maxDays, setMaxDays] = useState("7");
+  const [maxDays, setMaxDays] = useState("30");
   const [minScore, setMinScore] = useState("60");
-  const [onsite, setOnsite] = useState(true);
-  const [hybrid, setHybrid] = useState(true);
+  const [onsite, setOnsite] = useState(false);
+  const [hybrid, setHybrid] = useState(false);
   const [maxPages, setMaxPages] = useState("3");
   const [rows, setRows] = useState<JobRow[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -123,7 +123,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     };
   }, [loading]);
 
-  // Fill the form once with the last search; defaults stay if there is none or the call fails.
+  // Keywords, score and pages come from the last search, if there is one. Location, age and work
+  // type always start from their defaults.
   useEffect(() => {
     let cancelled = false;
     api
@@ -131,12 +132,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
       .then((last) => {
         if (cancelled || !last) return;
         setKeywords(last.keywords);
-        setLocation(last.location ?? "");
-        setMaxDays(last.max_days_old?.toString() ?? "");
         setMinScore(last.min_match_score?.toString() ?? "");
         setMaxPages(String(last.max_pages));
-        setOnsite(last.work_type.includes("on-site"));
-        setHybrid(last.work_type.includes("hybrid"));
       })
       .catch(() => {});
     return () => {

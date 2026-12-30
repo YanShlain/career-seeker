@@ -41,7 +41,6 @@
       "env": {
         "MOCK_MCP": "false",
         "MCP_BASE_URL": "http://127.0.0.1:3000/mcp",
-        "DATA_DIR": "data",
         "LOG_LEVEL": "info"
       }
     },

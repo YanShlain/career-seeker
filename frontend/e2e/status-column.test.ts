@@ -10,7 +10,18 @@ import { expect, test } from "./fixtures";
 
 type Row = Record<string, unknown> & { job_id: string; company: string; position: string };
 
-const STAGES = ["applied", "screening", "interview", "offer", "hired", "withdrawn", "rejected"];
+// The dropdown texts; the value of "no response" is no_response.
+const STAGES = [
+  "applied",
+  "screening",
+  "interview",
+  "offer",
+  "hired",
+  "withdrawn",
+  "rejected",
+  "closed",
+  "no response",
+];
 const NA_COLOR = "rgb(108, 117, 125)";
 const STAGE_COLOR = "rgb(25, 135, 84)"; // #198754, bold green
 
@@ -164,7 +175,7 @@ test("scenario 10 / FM-16: a Status click (stage or N/A) opens the panel; the Po
   await tab.close();
 });
 
-test("scenario 12 / scenario 13: no lifecycle select; Progress lists 7 stages; rejected removes the row from the results", async ({
+test("scenario 12 / scenario 13: no lifecycle select; Progress lists 9 stages; rejected removes the row from the results", async ({
   page,
 }) => {
   const { patches } = await stubPipeline(page, [stubRow("st-13", { progress_stage: null })]);
@@ -218,7 +229,7 @@ test("scenario 15 / FR-12: Pipeline is one table of staged jobs, without tabs, R
 
   for (const path of ["/pipeline", "/pipeline?filter=in_progress"]) {
     await page.goto(path);
-    await expect(page.getByRole("heading", { name: "Pipeline", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
     await expect(page.locator("table")).toHaveCount(1);
     await expect(rows(page)).toHaveCount(3);
     expect((await statusTexts(page)).sort()).toEqual(["Rejected", "Screening", "Withdrawn"]);
@@ -258,6 +269,10 @@ test("scenario 16: on the Pipeline page a Status click opens the panel; a stage 
   await expect.poll(() => listUrls.length).toBeGreaterThan(listedBefore);
   await expect(statusOf(row)).toHaveText("Interview");
   await expect(page.getByTestId("details-progress")).toHaveValue("interview");
+
+  await page.getByTestId("details-progress").selectOption({ label: "no response" });
+  await expect(statusOf(row)).toHaveText("No response");
+  expect(patches.at(-1)).toEqual({ id: "st-16", body: { progress_stage: "no_response" } });
 });
 
 test("scenario 20 / FR-5: the Status filter lists the stages and N/A; unchecking N/A hides stage-less rows", async ({

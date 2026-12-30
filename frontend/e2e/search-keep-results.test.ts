@@ -33,7 +33,7 @@ const stubRow = (job_id: string, extra: Record<string, unknown> = {}): Row => ({
 const SEARCH_URL = /\/api\/v1\/search\/?$/;
 const rows = (page: Page) => page.getByTestId("results-table").locator("tbody tr");
 const rowWith = (page: Page, text: string) => rows(page).filter({ hasText: text });
-const nav = (page: Page, name: "Search" | "Pipeline") =>
+const nav = (page: Page, name: "Search" | "History") =>
   page.locator("header nav").getByRole("link", { name, exact: true }).click();
 
 const ndjson = (jobs: Row[]) =>
@@ -85,8 +85,8 @@ test("results and the search form survive a switch to Pipeline and back", async 
   await expect(rows(page)).toHaveCount(2);
   await expect(page.getByTestId("results-count")).toHaveText("Total results: 2");
 
-  await nav(page, "Pipeline");
-  await expect(page.getByRole("heading", { name: "Pipeline", exact: true })).toBeVisible();
+  await nav(page, "History");
+  await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
   await nav(page, "Search");
 
   await expect(page.getByRole("heading", { name: "Search", exact: true })).toBeVisible();
@@ -124,8 +124,8 @@ test("a running search keeps running on the Pipeline page and its results are th
   await page.getByTestId("search-button").click();
   await expect(page.getByTestId("stop-button")).toBeVisible();
 
-  await nav(page, "Pipeline");
-  await expect(page.getByRole("heading", { name: "Pipeline", exact: true })).toBeVisible();
+  await nav(page, "History");
+  await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
   release();
   await expect.poll(() => answered).toBe(true);
 
@@ -155,7 +155,7 @@ test("a job set to Rejected on the Pipeline page leaves the kept results; other 
   await page.getByTestId("search-button").click();
   await expect(rows(page)).toHaveCount(3);
 
-  await nav(page, "Pipeline");
+  await nav(page, "History");
   await expect(rows(page)).toHaveCount(2);
   await rowWith(page, "Keep Role kr-3a").getByTestId("status-button").click();
   await page.getByTestId("details-progress").selectOption("rejected");

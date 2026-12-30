@@ -46,7 +46,8 @@ services:
     ports:
       - "8000:8000"
     volumes:
-      - ./data:/app/data
+      # Outside the project folder, so moving or renaming the project keeps the data.
+      - ${LOCALAPPDATA:?set LOCALAPPDATA to the folder that holds career-seeker}/career-seeker:/app/data
     environment:
       DATA_DIR: /app/data
       MCP_BASE_URL: http://linkedin-mcp:3001/mcp

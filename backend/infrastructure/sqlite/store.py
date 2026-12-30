@@ -8,15 +8,17 @@ from typing import Any
 from backend.domain.entities import Job
 from backend.domain.exclusions import company_key
 
-DB_FILE = "reverse_recruiter.db"
+DB_FILE = "history.db"
 BUSY_TIMEOUT_S = 5.0
+RECENT_LIMIT = 5
 
 _APPLICATIONS = """CREATE TABLE {name} (
   position_id       TEXT NOT NULL CHECK (position_id <> ''),
   company           TEXT NOT NULL,
   position_name     TEXT NOT NULL,
   status            TEXT NOT NULL CHECK (status IN
-                      ('applied','screening','interview','offer','hired','withdrawn','rejected')),
+                      ('applied','screening','interview','offer','hired','withdrawn','rejected',
+                       'closed','no_response')),
   status_changed_at TEXT NOT NULL,
   PRIMARY KEY (position_id, status)
 )"""
@@ -46,6 +48,12 @@ CREATE TABLE IF NOT EXISTS last_search (
   filters  TEXT NOT NULL,
   saved_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS recent_searches (
+  id    INTEGER PRIMARY KEY,
+  field TEXT NOT NULL CHECK (field IN ('keywords','location')),
+  value TEXT NOT NULL CHECK (value <> ''),
+  UNIQUE (field, value)
+);
 """.replace(
     "{applications}", _APPLICATIONS.format(name="IF NOT EXISTS applications") + ";"
 )
@@ -55,8 +63,28 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _json_object(text: str) -> dict[str, Any] | None:
+    try:
+        value = json.loads(text)
+    except ValueError:
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _remember(conn: sqlite3.Connection, filters: dict[str, Any]) -> None:
+    """Make this search's keywords and location the newest recent values."""
+    for field in ("keywords", "location"):
+        value = filters.get(field)
+        if isinstance(value, str) and value.strip():
+            # REPLACE gives a repeated value a new, highest id, which moves it to the top.
+            conn.execute(
+                "INSERT OR REPLACE INTO recent_searches(field, value) VALUES (?, ?)",
+                (field, value.strip()),
+            )
+
+
 class SqliteStore:
-    """Positions, applications, exclusions and the last search.
+    """Positions, applications, exclusions, the last search and recent search values.
 
     One short-lived connection per operation (safe under concurrent requests and threads);
     `with conn` commits before the call returns. Synchronous sqlite3 inside async methods,
@@ -69,9 +97,19 @@ class SqliteStore:
         with closing(self._connect()) as conn, conn:
             conn.executescript(_SCHEMA)
         self._migrate_applications()
+        self._seed_recent_searches()
+
+    def _seed_recent_searches(self) -> None:
+        """A database from before `recent_searches` starts with its last search."""
+        with closing(self._connect()) as conn, conn:
+            row = conn.execute(
+                "SELECT filters FROM last_search WHERE NOT EXISTS (SELECT 1 FROM recent_searches)"
+            ).fetchone()
+            if row is not None:
+                _remember(conn, _json_object(row[0]) or {})
 
     def _migrate_applications(self) -> None:
-        """Rebuild `applications` when its CHECK predates 'rejected' (SQLite cannot alter a CHECK).
+        """Rebuild `applications` when its CHECK lacks the newest stage (SQLite cannot alter a CHECK).
 
         BEGIN IMMEDIATE takes the write lock first, so concurrent starts migrate one at a time;
         the "already migrated?" test runs inside the lock. Any error rolls everything back.
@@ -83,7 +121,7 @@ class SqliteStore:
                 row = conn.execute(
                     "SELECT sql FROM sqlite_master WHERE type='table' AND name='applications'"
                 ).fetchone()
-                if row is not None and "'rejected'" not in row[0]:
+                if row is not None and "'no_response'" not in row[0]:
                     conn.execute(_APPLICATIONS.format(name="applications_new"))
                     conn.execute(
                         "INSERT INTO applications_new(position_id, company, position_name, "
@@ -190,15 +228,19 @@ class SqliteStore:
                 "saved_at=excluded.saved_at",
                 (json.dumps(filters), _now()),
             )
+            _remember(conn, filters)
+
+    async def recent_searches(self, field: str) -> list[str]:
+        """The last unique `keywords` or `location` values searched, newest first."""
+        with closing(self._connect()) as conn:
+            rows = conn.execute(
+                "SELECT value FROM recent_searches WHERE field = ? ORDER BY id DESC LIMIT ?",
+                (field, RECENT_LIMIT),
+            )
+            return [r[0] for r in rows]
 
     async def get_last_search(self) -> dict[str, Any] | None:
         """Raw stored JSON, unvalidated; None when absent or not a JSON object."""
         with closing(self._connect()) as conn:
             row = conn.execute("SELECT filters FROM last_search WHERE id = 1").fetchone()
-        if row is None:
-            return None
-        try:
-            value = json.loads(row[0])
-        except ValueError:
-            return None
-        return value if isinstance(value, dict) else None
+        return None if row is None else _json_object(row[0])

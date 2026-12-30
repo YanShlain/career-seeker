@@ -7,10 +7,10 @@ export function App() {
   return (
     <div className="app">
       <header>
-        <strong>ReverseRecruiter</strong>
+        <strong>Career hunter</strong>
         <nav>
           <Link to="/">Search</Link>
-          <Link to="/pipeline">Pipeline</Link>
+          <Link to="/pipeline">History</Link>
         </nav>
       </header>
       {/* Above the routes, so search results and a running search survive a tab switch. */}

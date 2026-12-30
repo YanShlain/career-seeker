@@ -9,6 +9,8 @@ class ProgressStage(StrEnum):
     HIRED = "hired"
     WITHDRAWN = "withdrawn"
     REJECTED = "rejected"
+    CLOSED = "closed"  # the position is no longer open (filled or cancelled)
+    NO_RESPONSE = "no_response"  # the company stopped answering
 
 
 class InterviewType(StrEnum):

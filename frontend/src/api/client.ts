@@ -128,6 +128,12 @@ export interface InterviewEvent {
   notes: string;
 }
 
+/** Last unique values searched, newest first. */
+export interface RecentSearches {
+  keywords: string[];
+  locations: string[];
+}
+
 export interface LastSearch extends SearchFilters {
   job_type: string | null;
   experience_level: string | null;
@@ -156,6 +162,7 @@ export const api = {
   loadMoreStream: (body: Record<string, unknown>, onChunk: OnChunk, signal?: AbortSignal) =>
     streamSearch("/search/?load_more=true", body, onChunk, signal),
   getLastSearch: () => request<LastSearch | null>("/search/last"),
+  getRecentSearches: () => request<RecentSearches>("/search/recent"),
   excludeCompany: (company: string) =>
     request<{ company: string; created: boolean }>("/exclusions/companies", {
       method: "POST",

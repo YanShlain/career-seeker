@@ -1,4 +1,4 @@
-# ReverseRecruiter
+# Career hunter
 
 Personal local tool to search LinkedIn jobs, apply manually via browser tabs, and track your application pipeline.
 
@@ -130,7 +130,7 @@ Every inbound REST call is logged by backend request middleware (`API request` /
 | `MOCK_MCP` | `false` | `false` → backend uses the real `McpLinkedInGateway` |
 | `MCP_BASE_URL` | `http://127.0.0.1:3001/mcp` (Compose: `http://linkedin-mcp:3001/mcp`) | MCP endpoint |
 | `MCP_TOKEN` | empty | Bearer token, needed when the MCP server listens on a non-loopback host |
-| `DATA_DIR` | `/app/data` | JSON persistence (`./data` volume) |
+| `DATA_DIR` | `%LOCALAPPDATA%\career-seeker` (`data` where `LOCALAPPDATA` is not set) | JSON and SQLite files. Compose mounts the same folder at `/app/data`. Set it to `data` for mock runs, to keep mock jobs out of the real data |
 | `LOG_LEVEL` | `info` | Backend log level |
 | `FAST_GROWING_THRESHOLD_PCT` | `30` | 2-year company-wide headcount growth (%) at or above which a job is tagged "Fast growing" |
 
@@ -151,7 +151,7 @@ Design, walkthrough and progress: [docs/company-growth/](docs/company-growth/).
 Design, walkthrough and progress: [docs/progress-status-column/](docs/progress-status-column/).
 
 - **What it does:** the Status column shows each job's latest progress stage (`applied`, `screening`, `interview`, `offer`, `hired`, `withdrawn`, `rejected`), or a grey bold "N/A" when it has none. Clicking it opens the details panel, where you set the stage. The Position text is now the LinkedIn link (new tab), and the URL column is gone. A `rejected` position never returns in search results but stays on the Pipeline page. The old lifecycle status, Apply, Review queue and Confirm are removed. The tab has a suitcase favicon.
-- **Run:** nothing new. The first start migrates `data/reverse_recruiter.db` in place (rows kept).
+- **Run:** nothing new. The first start migrates `data/history.db` in place (rows kept).
 - **Use:** in mock mode, press Search, click a row's "N/A" button, pick a stage in "Progress stage". Open "Pipeline" to see every job that has a stage in one table.
 - **Tests:** `uv run pytest`; in `frontend/`: `npm run build`, `npm test` (`e2e/status-column.test.ts`, `position-link.test.ts`, `favicon.test.ts`).
 - **Architecture:** the shown stage is the newest `applications` row per position (`SqliteStore.latest_stages()`), with the JSON `progress_stage` as fallback. `PATCH /pipeline/{job_id}` writes SQLite first, then JSON.
@@ -202,6 +202,7 @@ curl -s -X POST http://localhost:8000/api/v1/session/ensure
 |--------|------|-------------|
 | POST | `/search/` | Run job search (~25 jobs per page, ranked; can stream in chunks) |
 | GET | `/search/last` | The last search body, or `null` |
+| GET | `/search/recent` | The last 5 unique `keywords` and `locations` searched, newest first |
 
 **Run search** — body fields mirror MCP `search_jobs` (see [docs/original_requirements.md](docs/original_requirements.md)):
 
@@ -210,6 +211,8 @@ curl -s -X POST http://localhost:8000/api/v1/search/ \
   -H "Content-Type: application/json" \
   -d "{\"keywords\":\"python developer\",\"location\":\"Remote\",\"easy_apply\":false}"
 ```
+
+These are the API defaults; the Search page always sends every field and starts with location `Israel`, age 30 and no work type.
 
 **Search filters** (design, walkthrough and progress: [docs/search-filters/](docs/search-filters/)). An omitted field gets its default; an explicit `null` means no restriction (except `max_pages`). Invalid values return 422.
 
@@ -248,7 +251,7 @@ In the UI, the Search page has inputs for max age (days), min match score, on-si
 curl -s http://localhost:8000/api/v1/search/last
 ```
 
-`DATA_DIR/reverse_recruiter.db` (SQLite) holds the tables `positions` (every job a search retrieved), `applications` (one row per job and progress stage, with the date it was set), `excluded_companies`, `excluded_positions` and `last_search`.
+`DATA_DIR/history.db` (SQLite) holds the tables `positions` (every job a search retrieved), `applications` (one row per job and progress stage, with the date it was set), `excluded_companies`, `excluded_positions` and `last_search`.
 
 ### Exclusions
 
@@ -297,7 +300,7 @@ curl -s -X PATCH http://localhost:8000/api/v1/pipeline/JOB_ID \
   -d "{\"progress_stage\":\"screening\"}"
 ```
 
-Progress stages: `applied`, `screening`, `interview`, `offer`, `hired`, `withdrawn`, `rejected`. Any other value is a 422. A `rejected` position never appears in search results again (set another stage to bring it back). The first start after upgrading migrates `data/reverse_recruiter.db` in place (rows kept); copy `data/` first if you want a backup.
+Progress stages: `applied`, `screening`, `interview`, `offer`, `hired`, `withdrawn`, `rejected`, `closed` (the position is no longer open: filled or cancelled), `no_response` (the company stopped answering). Any other value is a 422. A `rejected` position never appears in search results again (set another stage to bring it back). The first start after upgrading migrates `DATA_DIR/history.db` in place (rows kept); copy that folder first if you want a backup.
 
 **Interviews:**
 
@@ -341,6 +344,6 @@ See [plan.md](plan.md) and [docs/original_requirements.md](docs/original_require
 
 - **Backend:** FastAPI, 3-tier (API → services → JSON/SQLite/MCP adapters), managed with **uv**
 - **Frontend:** React + Vite + TypeScript
-- **Data:** `data/pipeline_jobs.json` and `data/reverse_recruiter.db` (SQLite: positions, applications, exclusions, last search), gitignored
+- **Data:** `pipeline_jobs.json` and `history.db` (SQLite: positions, applications, exclusions, last search) in `%LOCALAPPDATA%\career-seeker` (see `DATA_DIR`)
 
 Jobs table, filters, exclusions and SQLite storage (job `jobs-table-sqlite`): design, walkthrough and progress are in [docs/jobs-table-sqlite/](docs/jobs-table-sqlite/). The results table has a filter row under the headers (text "contains", numeric min/max, in the browser), green/red highlights for Growth and Score, and "X" buttons that hide a company or a job now and in later searches. Run all tests with `uv run pytest` (repo root) and `npm test` (in `frontend/`, mock mode).

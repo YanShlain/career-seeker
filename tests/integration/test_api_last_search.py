@@ -47,7 +47,7 @@ BERLIN_WITH_DEFAULTS: dict[str, Any] = {
 
 
 def _db() -> Path:
-    return settings.data_dir / "reverse_recruiter.db"
+    return settings.data_dir / "history.db"
 
 
 def _execute(sql: str, params: tuple[Any, ...] = ()) -> list[tuple[Any, ...]]:
@@ -80,6 +80,24 @@ def test_example_streamed_search_is_stored_too(client: TestClient) -> None:
     resp = client.post(SEARCH, json=BERLIN, headers=STREAM)
     assert resp.status_code == 200
     assert _last(client) == BERLIN_WITH_DEFAULTS
+
+
+def test_recent_searches_list_unique_values_newest_first(client: TestClient) -> None:
+    recent = "/api/v1/search/recent"
+    assert client.get(recent).json() == {"keywords": [], "locations": []}
+    for body in (
+        {"keywords": "first", "location": "Israel"},
+        BERLIN,
+        {"keywords": "first", "location": "Haifa"},
+        {"keywords": "bad", "max_pages": 11},  # 422: not recorded
+    ):
+        client.post(SEARCH, json=body)
+    more = {"keywords": "more", "location": "Eilat"}
+    client.post(f"{SEARCH}?load_more=true", json=more, headers=STREAM)
+    assert client.get(recent).json() == {
+        "keywords": ["first", "data engineer"],
+        "locations": ["Haifa", "Berlin", "Israel"],
+    }
 
 
 def test_edge_second_search_replaces_the_first(client: TestClient) -> None:

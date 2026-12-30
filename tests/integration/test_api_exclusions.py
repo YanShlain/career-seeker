@@ -39,7 +39,7 @@ STORAGE_BUSY = {"detail": {"error": "storage_unavailable", "message": "Storage i
 
 
 def _db() -> Path:
-    return settings.data_dir / "reverse_recruiter.db"
+    return settings.data_dir / "history.db"
 
 
 def _rows(sql: str, params: tuple[Any, ...] = ()) -> list[tuple[Any, ...]]:

@@ -208,7 +208,7 @@ test("progress-status-column scenario 8: no URL column and no checkbox in the ta
   await expect(table(page).getByRole("checkbox")).toHaveCount(0);
 });
 
-test("progress-status-column scenario 14: no Apply (N) button; the top menu has Search and Pipeline only", async ({
+test("progress-status-column scenario 14: no Apply (N) button; the top menu has Search and History only", async ({
   page,
 }) => {
   await expect(applyButton(page)).toHaveCount(0);
@@ -216,8 +216,8 @@ test("progress-status-column scenario 14: no Apply (N) button; the top menu has 
   await expect(applyButton(page)).toHaveCount(0);
   await expect(page.getByRole("button", { name: /^Apply\b/ })).toHaveCount(0);
   const nav = page.locator("header nav");
-  await expect(nav.getByRole("link")).toHaveText(["Search", "Pipeline"]);
-  await expect(nav.getByRole("link", { name: "Pipeline", exact: true })).toHaveAttribute(
+  await expect(nav.getByRole("link")).toHaveText(["Search", "History"]);
+  await expect(nav.getByRole("link", { name: "History", exact: true })).toHaveAttribute(
     "href",
     "/pipeline"
   );

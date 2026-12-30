@@ -21,7 +21,7 @@ async def lifespan(_app: FastAPI):
 
 
 def create_app() -> FastAPI:
-    app = FastAPI(title="ReverseRecruiter API", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(title="Career hunter API", version="1.0.0", lifespan=lifespan)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

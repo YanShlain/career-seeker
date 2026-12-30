@@ -4,8 +4,14 @@ from pathlib import Path
 from pydantic_settings import BaseSettings
 
 
+def _default_data_dir() -> Path:
+    """%LOCALAPPDATA%/career-seeker on Windows, so the data does not depend on the project folder."""
+    local_app_data = os.getenv("LOCALAPPDATA")
+    return Path(local_app_data) / "career-seeker" if local_app_data else Path("data")
+
+
 class Settings(BaseSettings):
-    data_dir: Path = Path(os.getenv("DATA_DIR", "data"))
+    data_dir: Path = Path(os.getenv("DATA_DIR") or _default_data_dir())
     mcp_base_url: str = os.getenv("MCP_BASE_URL", "http://127.0.0.1:3001/mcp")
     mock_mcp: bool = os.getenv("MOCK_MCP", "false").lower() in ("1", "true", "yes")
     cors_origins: list[str] = [

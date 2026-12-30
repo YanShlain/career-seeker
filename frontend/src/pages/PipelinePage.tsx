@@ -31,7 +31,7 @@ export function PipelinePage() {
   return (
     <div className={selectedJob ? "page split with-details pipeline-page" : "page split pipeline-page"}>
       <div className="main-pane fill">
-        <h1>Pipeline</h1>
+        <h1>History</h1>
         {query.isLoading && <p>Loading…</p>}
         {query.isError && <p role="alert">{query.error.message}</p>}
         <div data-testid="results-table" className="table-area">

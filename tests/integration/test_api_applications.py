@@ -24,12 +24,22 @@ ALL_FIVE: dict[str, Any] = {
     "min_match_score": None,
     "work_type": [],
 }
-STAGES = ("applied", "screening", "interview", "offer", "hired", "withdrawn", "rejected")
+STAGES = (
+    "applied",
+    "screening",
+    "interview",
+    "offer",
+    "hired",
+    "withdrawn",
+    "rejected",
+    "closed",
+    "no_response",
+)
 
 
 def _applications(position_id: str) -> dict[str, tuple[str, str, str]]:
     """status -> (company, position_name, status_changed_at) for one position id."""
-    path = settings.data_dir / "reverse_recruiter.db"
+    path = settings.data_dir / "history.db"
     if not path.exists():
         return {}
     with closing(sqlite3.connect(path)) as conn:
