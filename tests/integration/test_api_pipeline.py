@@ -30,7 +30,17 @@ ALL_FIVE: dict[str, Any] = {
     "min_match_score": None,
     "work_type": [],
 }
-STAGES = ("applied", "screening", "interview", "offer", "hired", "withdrawn", "rejected")
+STAGES = (
+    "applied",
+    "screening",
+    "interview",
+    "offer",
+    "hired",
+    "withdrawn",
+    "rejected",
+    "closed",
+    "no_response",
+)
 INVALID_STAGES: tuple[Any, ...] = ("in_progress", "submitted", "skipped", "Rejected", "", 123)
 STORAGE_BUSY = {"detail": {"error": "storage_unavailable", "message": "Storage is busy, try again"}}
 

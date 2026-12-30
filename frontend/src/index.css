@@ -1,6 +1,6 @@
 :root {
   font-family: system-ui, -apple-system, sans-serif;
-  font-size: 11pt;
+  font-size: 12pt;
   color: #1a1a1a;
   background: #f6f7f9;
 }
@@ -198,7 +198,8 @@ button:disabled {
   color: #155724;
 }
 
-.status-rejected {
+.status-rejected,
+.status-ended {
   font-weight: 700;
   color: #495057;
 }
@@ -261,7 +262,8 @@ button:disabled {
   gap: 0.2rem;
 }
 
-.field > span {
+.field > span,
+.field > label {
   font-size: 0.85em;
   color: #556;
 }
@@ -271,6 +273,56 @@ button:disabled {
   border: 1px solid #ccc;
   border-radius: 4px;
   width: 100%;
+}
+
+.recent-box {
+  position: relative;
+}
+
+.recent-box input:not([type="checkbox"]) {
+  padding-right: 2.2rem;
+}
+
+.recent-box button {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+  width: 2rem;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #556;
+}
+
+.recent-box ul {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 2px);
+  left: 0;
+  right: 0;
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  max-height: 20rem;
+  overflow: auto;
+  background: #fff;
+  border: 1px solid #d5d8de;
+  border-radius: 6px;
+  box-shadow: 0 6px 24px rgba(20, 30, 50, 0.18);
+}
+
+.recent-box li {
+  padding: 0.4rem 0.6rem;
+}
+
+.recent-box li[role="option"] {
+  cursor: pointer;
+}
+
+.recent-box li[role="option"]:hover,
+.recent-box li[aria-selected="true"] {
+  background: #e8eefc;
 }
 
 .field input[type="number"] {

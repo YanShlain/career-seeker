@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from backend.api.dependencies import get_search_service, get_sqlite_store
-from backend.api.models import JobRow, SearchRequest
+from backend.api.models import JobRow, RecentSearches, SearchRequest
 from backend.domain.entities import Job
 from backend.services.search_service import SearchService, SearchServiceError
 
@@ -135,3 +135,13 @@ async def last_search() -> SearchRequest | None:
         return SearchRequest.model_validate(raw)
     except ValidationError:
         return None
+
+
+@router.get("/recent", response_model=RecentSearches)
+async def recent_searches() -> RecentSearches:
+    """The last 5 unique keywords and locations searched, for the form's dropdowns."""
+    store = get_sqlite_store()
+    return RecentSearches(
+        keywords=await store.recent_searches("keywords"),
+        locations=await store.recent_searches("location"),
+    )

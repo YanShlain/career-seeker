@@ -21,6 +21,13 @@ class SearchRequest(SearchFilters):
     sort_by: str | None = None
 
 
+class RecentSearches(BaseModel):
+    """Last unique values searched, newest first."""
+
+    keywords: list[str]
+    locations: list[str]
+
+
 class JobRow(BaseModel):
     job_id: str
     company: str

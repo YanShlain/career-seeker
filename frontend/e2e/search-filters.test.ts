@@ -19,16 +19,16 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("defaults are shown and sent on Search (scenario 6)", async ({ page }) => {
-  await expect(page.getByTestId("max-days")).toHaveValue("7");
+  await expect(page.getByTestId("max-days")).toHaveValue("30");
   await expect(page.getByTestId("min-score")).toHaveValue("60");
-  await expect(page.getByTestId("work-onsite")).toBeChecked();
-  await expect(page.getByTestId("work-hybrid")).toBeChecked();
+  await expect(page.getByTestId("work-onsite")).not.toBeChecked();
+  await expect(page.getByTestId("work-hybrid")).not.toBeChecked();
   await expect(page.getByTestId("max-pages")).toHaveValue("3");
 
   const body = await searchAndCapture(page);
-  expect(body.max_days_old).toBe(7);
+  expect(body.max_days_old).toBe(30);
   expect(body.min_match_score).toBe(60);
-  expect(body.work_type).toEqual(["on-site", "hybrid"]);
+  expect(body.work_type).toEqual([]);
   expect(body.max_pages).toBe(3);
 });
 
@@ -37,7 +37,7 @@ test("every edited filter is sent", async ({ page }) => {
   await page.getByTestId("search-location").fill("Berlin");
   await page.getByTestId("max-days").fill("3");
   await page.getByTestId("min-score").fill("25");
-  await page.getByTestId("work-onsite").uncheck();
+  await page.getByTestId("work-hybrid").check();
   await page.getByTestId("max-pages").fill("4");
 
   const body = await searchAndCapture(page);
@@ -64,7 +64,10 @@ test("both work type boxes off send an empty list", async ({ page }) => {
   expect(body.work_type).toEqual([]);
 });
 
-test("default search shows only the matching jobs, newest first", async ({ page }) => {
+test("a filtered search shows only the matching jobs, newest first", async ({ page }) => {
+  await page.getByTestId("max-days").fill("7");
+  await page.getByTestId("work-onsite").check();
+  await page.getByTestId("work-hybrid").check();
   await page.getByTestId("search-button").click();
   const table = page.getByTestId("results-table");
   await expect(table.locator("tbody tr")).toHaveCount(2);
@@ -156,14 +159,14 @@ test("an API failure shows the error banner (FM-11)", async ({ page }) => {
   await expect(page.getByTestId("search-button")).toBeEnabled();
 });
 
-test("with no last search the location defaults to Central District, Israel and is sent", async ({ page }) => {
+test("with no last search the location defaults to Israel and is sent", async ({ page }) => {
   await page.route(/\/api\/v1\/search\/last$/, (route) =>
     route.fulfill({ status: 200, contentType: "application/json", body: "null" })
   );
   await page.reload();
-  await expect(page.getByTestId("search-location")).toHaveValue("Central District, Israel");
+  await expect(page.getByTestId("search-location")).toHaveValue("Israel");
   const body = await searchAndCapture(page);
-  expect(body.location).toBe("Central District, Israel");
+  expect(body.location).toBe("Israel");
 });
 
 test("the search time is shown as mm:ss", async ({ page }) => {

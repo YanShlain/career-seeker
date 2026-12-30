@@ -76,9 +76,9 @@ function firstNumber(text: string | null | undefined): number | null {
 
 const text = (v: string | null | undefined): SortValue => (v ? v.toLowerCase() : null);
 
-/** "screening" -> "Screening"; no stage -> "N/A". */
+/** "no_response" -> "No response"; no stage -> "N/A". */
 const stageLabel = (stage: string | null | undefined): string =>
-  stage ? stage.charAt(0).toUpperCase() + stage.slice(1) : "N/A";
+  stage ? (stage.charAt(0).toUpperCase() + stage.slice(1)).replace("_", " ") : "N/A";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const NO_DATE = "—";
@@ -251,9 +251,11 @@ const COLUMNS: Column[] = [
             ? "status-btn status-applied"
             : r.progress_stage === "rejected"
               ? "status-btn status-rejected"
-              : r.progress_stage
-                ? "status-btn status-stage"
-                : "status-btn status-na"
+              : r.progress_stage === "closed" || r.progress_stage === "no_response"
+                ? "status-btn status-ended"
+                : r.progress_stage
+                  ? "status-btn status-stage"
+                  : "status-btn status-na"
         }
         data-testid="status-button"
         title="Open details"

@@ -37,7 +37,7 @@ const rows = (page: Page) => table(page).locator("tbody tr");
 const rowWith = (page: Page, text: string) => rows(page).filter({ hasText: text });
 const numbers = (page: Page) => rows(page).getByTestId("row-number").allTextContents();
 const positions = (page: Page) => rows(page).getByTestId("position-link").allTextContents();
-const nav = (page: Page, name: "Search" | "Pipeline") =>
+const nav = (page: Page, name: "Search" | "History") =>
   page.locator("header nav").getByRole("link", { name, exact: true }).click();
 const menu = (page: Page) => page.getByTestId("filter-menu");
 const menuValues = (page: Page) => menu(page).getByTestId("filter-values").locator("li label");
@@ -136,7 +136,7 @@ test("scenarios 2, 10 / FR-2: the Pipeline Date cell reads 14 Dec 2026, or an em
 test("scenario 3 / FM-13: Applied bold dark green, Rejected bold dark red on Pipeline and dark grey on Search, other stages bold green, N/A regular grey", async ({
   page,
 }) => {
-  const stages = ["applied", "rejected", "screening", "interview", "offer", "hired", "withdrawn"];
+  const stages = ["applied", "rejected", "screening", "interview", "offer", "hired", "withdrawn", "closed", "no_response"];
   await openPipeline(
     page,
     stages.map((s) =>
@@ -154,6 +154,13 @@ test("scenario 3 / FM-13: Applied bold dark green, Rejected bold dark red on Pip
     await expect(status(s)).toHaveCSS("font-weight", "700");
     await expect(status(s)).toHaveCSS("color", "rgb(25, 135, 84)");
   }
+  await expect(status("closed")).toHaveText("Closed");
+  await expect(status("no_response")).toHaveText("No response");
+  for (const s of ["closed", "no_response"]) {
+    await expect(status(s)).toHaveCSS("font-weight", "700");
+    await expect(status(s)).toHaveCSS("color", "rgb(73, 80, 87)");
+  }
+  await expect(page.locator(".job-table td").first()).toHaveCSS("font-size", "16px"); // 12pt
   await page.goto("/");
   await searchStubbed(page, [
     stubRow("sd-13na"),
@@ -414,8 +421,8 @@ test("scenario 21 / FM-7b: a tab switch keeps the Search numbers", async ({ page
   await stubPipeline(page, []);
   await searchStubbed(page, jobs);
   const before = await positions(page);
-  await nav(page, "Pipeline");
-  await expect(page.getByRole("heading", { name: "Pipeline", exact: true })).toBeVisible();
+  await nav(page, "History");
+  await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
   await nav(page, "Search");
   await expect(rows(page)).toHaveCount(3);
   expect(await positions(page)).toEqual(before);
@@ -433,8 +440,8 @@ test("scenario 8 / FM-8: a job set to rejected leaves the kept results and the n
   await rows(page).nth(1).getByTestId("status-button").click();
   await page.getByTestId("details-progress").selectOption("rejected");
   await expect(page.getByTestId("details-progress")).toHaveValue("rejected");
-  await nav(page, "Pipeline");
-  await expect(page.getByRole("heading", { name: "Pipeline", exact: true })).toBeVisible();
+  await nav(page, "History");
+  await expect(page.getByRole("heading", { name: "History", exact: true })).toBeVisible();
   await nav(page, "Search");
   await expect(rows(page)).toHaveCount(3);
   expect(await positions(page)).toEqual(["Pos a", "Pos c", "Pos d"]);
