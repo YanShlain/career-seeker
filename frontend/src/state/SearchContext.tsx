@@ -65,6 +65,9 @@ export interface SearchState {
   setOnsite: Setter<boolean>;
   hybrid: boolean;
   setHybrid: Setter<boolean>;
+  /** Shows only the results tagged Top applicant; not sent with the search. */
+  topOnly: boolean;
+  setTopOnly: Setter<boolean>;
   maxPages: string;
   setMaxPages: Setter<string>;
   rows: JobRow[];
@@ -97,6 +100,7 @@ export function SearchProvider({ children }: { children: ReactNode }) {
   const [minScore, setMinScore] = useState("60");
   const [onsite, setOnsite] = useState(false);
   const [hybrid, setHybrid] = useState(false);
+  const [topOnly, setTopOnly] = useState(false);
   const [maxPages, setMaxPages] = useState("3");
   const [rows, setRows] = useState<JobRow[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -214,6 +218,8 @@ export function SearchProvider({ children }: { children: ReactNode }) {
     setOnsite,
     hybrid,
     setHybrid,
+    topOnly,
+    setTopOnly,
     maxPages,
     setMaxPages,
     rows,

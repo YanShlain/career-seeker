@@ -31,6 +31,17 @@ async function openHistory(page: Page, jobs = [job("a"), job("b", { location: ""
   await expect(page.locator("tbody tr")).toHaveCount(jobs.length);
 }
 
+async function stubSearch(page: Page, jobs: ReturnType<typeof job>[]) {
+  const total = jobs.length;
+  const events = [{ type: "start", total }, { type: "chunk", jobs, processed: total, total }, { type: "done", total }];
+  await page.route(/\/api\/v1\/search\/$/, (route) =>
+    route.fulfill({
+      contentType: "application/x-ndjson",
+      body: events.map((e) => JSON.stringify(e) + "\n").join(""),
+    })
+  );
+}
+
 const headers = (page: Page) =>
   page.locator("thead th").evaluateAll((ths) => ths.map((th) => th.getAttribute("data-testid")));
 
@@ -109,14 +120,7 @@ test("opening a posting marks a job without a status as viewed and leaves other 
   await page.route(/\/api\/v1\/pipeline\/[^/]+$/, (route) =>
     route.fulfill({ json: jobs.find((j) => route.request().url().endsWith(`/${j.job_id}`)) })
   );
-  await page.route(/\/api\/v1\/search\/$/, (route) =>
-    route.fulfill({
-      contentType: "application/x-ndjson",
-      body: [{ type: "start", total: 3 }, { type: "chunk", jobs, processed: 3, total: 3 }, { type: "done", total: 3 }]
-        .map((l) => JSON.stringify(l) + "\n")
-        .join(""),
-    })
-  );
+  await stubSearch(page, jobs);
   await page.goto("/");
   await page.getByTestId("search-button").click();
   const row = (id: string) => page.locator("tbody tr").filter({ hasText: `Layout Role ${id}` });
@@ -140,14 +144,30 @@ test("opening a posting marks a job without a status as viewed and leaves other 
   expect(viewed).toEqual(["n1", "n2"]);
 });
 
-test("Top applicant only keeps just the tagged jobs, until it is switched off or filters are cleared", async ({
+test("Top applicant only sits before Hybrid on Search, keeps just the tagged jobs, and is not on History", async ({
   page,
 }) => {
-  await openHistory(page, [
+  const jobs = [
     job("a", { top_applicant: true }),
     job("b", { top_applicant: false }),
     job("c", { top_applicant: null }),
+  ];
+  await openHistory(page, jobs);
+  await expect(page.getByTestId("top-applicant-only")).toHaveCount(0);
+
+  await stubSearch(page, jobs);
+  await page.goto("/");
+  await expect(page.locator(".chips .chip")).toHaveText([
+    /Max age/,
+    /Min match score/,
+    /Pages/,
+    "On-site",
+    "Top applicant only",
+    "Hybrid",
   ]);
+  await page.getByTestId("search-button").click();
+  await expect(page.locator("tbody tr")).toHaveCount(3);
+
   const only = page.getByLabel("Top applicant only");
   await only.check();
   await expect(page.locator("tbody tr")).toHaveCount(1);
@@ -160,4 +180,79 @@ test("Top applicant only keeps just the tagged jobs, until it is switched off or
   await page.getByTestId("clear-filters").click();
   await expect(only).not.toBeChecked();
   await expect(page.locator("tbody tr")).toHaveCount(3);
+});
+
+test.describe("interview date", () => {
+  test.use({ timezoneId: "Asia/Jerusalem" });
+
+  test("an event is saved with the chosen local date and time; the timeline is in date order", async ({ page }) => {
+    const interviews = [
+      { id: "2", datetime: "2027-02-01T08:00:00Z", with_whom: "Later", interview_type: "video", notes: "" },
+      { id: "1", datetime: "2027-01-05T08:00:00Z", with_whom: "Sooner", interview_type: "phone", notes: "" },
+    ];
+    await openHistory(page, [job("a", { interviews })]);
+    let body: Record<string, unknown> = {};
+    await page.route(/\/interviews$/, (route) => {
+      body = route.request().postDataJSON();
+      return route.fulfill({ json: job("a") });
+    });
+    await page.getByTestId("status-button").click();
+    await expect(page.locator(".timeline li")).toHaveText([/Sooner/, /Later/]);
+
+    const date = page.getByTestId("interview-date");
+    await expect(date).toHaveValue(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/); // starts at now
+    await date.fill("");
+    await expect(page.getByRole("button", { name: "Add event" })).toBeDisabled();
+    await date.fill("2027-01-15T14:30");
+    await page.getByLabel("With whom").fill("Dana");
+    await page.getByRole("button", { name: "Add event" }).click();
+    await expect.poll(() => body).toMatchObject({ datetime: "2027-01-15T12:30:00.000Z", with_whom: "Dana" });
+  });
+});
+
+test("the Excluded companies window lists the hidden companies; Escape closes only the window", async ({ page }) => {
+  const list = [
+    { company: "Hidden Two", excluded_at: "2026-12-30T10:00:00Z" },
+    { company: "Hidden One", excluded_at: "2026-12-01T10:00:00Z" },
+  ];
+  await page.route(/\/exclusions\/companies$/, (route) => route.fulfill({ json: list }));
+  await stubSearch(page, [job("a")]);
+  await page.route(/\/api\/v1\/pipeline\/a$/, (route) => route.fulfill({ json: job("a") }));
+  await page.goto("/");
+  await page.getByTestId("search-button").click();
+  await page.getByTestId("status-button").click();
+  await page.getByTestId("excluded-companies-button").click();
+  const win = page.getByRole("dialog", { name: "Excluded companies" });
+  await expect(win.getByRole("heading")).toHaveText("Excluded companies (2)");
+  await expect(win.locator("li")).toHaveText(["Hidden Two30 Dec 2026", "Hidden One1 Dec 2026"]);
+  await page.keyboard.press("Escape");
+  await expect(win).toHaveCount(0);
+  await expect(page.getByTestId("details-panel")).toBeVisible();
+
+  list.length = 0; // opened again: read again
+  await page.getByTestId("excluded-companies-button").click();
+  await expect(win).toContainText("None yet");
+  await win.getByRole("button", { name: "Close excluded companies" }).click();
+  await expect(win).toHaveCount(0);
+});
+
+test("all text is at least 12pt", async ({ page }) => {
+  await openHistory(page, [job("a", { top_applicant: true, fast_growing: true })]);
+  await page.getByTestId("status-button").click();
+  await expect(page.getByTestId("details-panel")).toBeVisible();
+  const small = () =>
+    page.evaluate(() =>
+      [...document.querySelectorAll("body *")]
+        .filter((el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim()))
+        .filter((el) => !el.matches("script, style, option, .sort-arrow, .sort-rank, .x-btn"))
+        .filter((el) => parseFloat(getComputedStyle(el).fontSize) < 16)
+        .map((el) => `${el.tagName}.${el.className}: ${el.textContent}`)
+    );
+  expect(await small()).toEqual([]);
+  await page.getByTestId("filter-btn-published").click();
+  expect(await small()).toEqual([]);
+  await page.goto("/");
+  await page.getByTestId("excluded-companies-button").click();
+  await expect(page.getByTestId("excluded-companies")).toBeVisible();
+  expect(await small()).toEqual([]);
 });

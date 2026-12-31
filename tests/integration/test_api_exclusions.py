@@ -395,3 +395,12 @@ def test_api_exclusion_responses_are_json_and_trimmed(client: TestClient) -> Non
     assert bad.status_code == 422
     assert isinstance(bad.json()["detail"], list)
 
+
+def test_list_excluded_companies_last_excluded_first(client: TestClient) -> None:
+    assert client.get(COMPANIES).json() == []
+    for company in ("List Co A", "List Co B", "list co a"):  # the repeat adds nothing
+        assert client.post(COMPANIES, json={"company": company}).status_code == 200
+    resp = client.get(COMPANIES)
+    assert resp.status_code == 200
+    assert [c["company"] for c in resp.json()] == ["List Co B", "List Co A"]
+    assert all(c["excluded_at"] for c in resp.json())

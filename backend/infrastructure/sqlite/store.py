@@ -163,6 +163,13 @@ class SqliteStore:
         with closing(self._connect()) as conn:
             return {r[0] for r in conn.execute("SELECT position_id FROM excluded_positions")}
 
+    async def list_excluded_companies(self) -> list[tuple[str, str]]:
+        """(company, excluded_at), last excluded first."""
+        with closing(self._connect()) as conn:
+            return conn.execute(
+                "SELECT company, excluded_at FROM excluded_companies ORDER BY excluded_at DESC, rowid DESC"
+            ).fetchall()
+
     async def exclude_company(self, company: str) -> bool:
         """True when newly excluded, False when the key was already there."""
         company = company.strip()

@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from backend.api.dependencies import get_sqlite_store
 from backend.api.models import (
     ExcludeCompanyRequest,
+    ExcludedCompany,
     ExcludeCompanyResponse,
     ExcludePositionRequest,
     ExcludePositionResponse,
@@ -18,6 +19,17 @@ _BUSY = HTTPException(
     status_code=503,
     detail={"error": "storage_unavailable", "message": "Storage is busy, try again"},
 )
+
+
+@router.get("/companies", response_model=list[ExcludedCompany])
+async def list_excluded_companies(
+    store: SqliteStore = Depends(get_sqlite_store),
+) -> list[ExcludedCompany]:
+    try:
+        rows = await store.list_excluded_companies()
+    except sqlite3.OperationalError as e:
+        raise _BUSY from e
+    return [ExcludedCompany(company=company, excluded_at=at) for company, at in rows]
 
 
 @router.post("/companies", response_model=ExcludeCompanyResponse)
