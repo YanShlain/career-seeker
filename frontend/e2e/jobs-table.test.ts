@@ -428,11 +428,11 @@ test("scenarios 17, 18 / FM-17: Score and Growth highlight boundaries and colors
   await expect(await growth("Bound D")).not.toHaveClass(HIGHLIGHT);
 
   for (const good of [await score("Bound B"), await growth("Bound B")]) {
-    await expect(good).toHaveCSS("background-color", GOOD_BG);
-    await expect(good).toHaveCSS("color", GOOD_FG);
-    await expect(good).toHaveCSS("font-weight", "700");
+    await expect(good.locator(".num")).toHaveCSS("background-color", GOOD_BG);
+    await expect(good.locator(".num")).toHaveCSS("color", GOOD_FG);
+    await expect(good.locator(".num")).toHaveCSS("font-weight", "600");
   }
-  await expect(await score("Bound D")).toHaveCSS("background-color", BAD_BG);
+  await expect((await score("Bound D")).locator(".num")).toHaveCSS("background-color", BAD_BG);
 });
 
 test("scenario 19: numeric filter bounds are inclusive", async ({ page }) => {

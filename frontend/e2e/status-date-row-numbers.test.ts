@@ -133,10 +133,10 @@ test("scenarios 2, 10 / FR-2: the Pipeline Date cell reads 14 Dec 2026, or an em
   expect(headers.indexOf("Date")).toBe(headers.indexOf("Status") + 1);
 });
 
-test("scenario 3 / FM-13: Applied bold dark green, Rejected bold dark red on Pipeline and dark grey on Search, other stages bold green, N/A regular grey", async ({
+test("scenario 3 / FM-13: each stage has its pill color, the same on both pages; N/A regular grey", async ({
   page,
 }) => {
-  const stages = ["applied", "rejected", "screening", "interview", "offer", "hired", "withdrawn", "closed", "no_response"];
+  const stages = ["viewed", "applied", "rejected", "screening", "interview", "offer", "hired", "withdrawn", "closed", "no_response"];
   await openPipeline(
     page,
     stages.map((s) =>
@@ -145,19 +145,24 @@ test("scenario 3 / FM-13: Applied bold dark green, Rejected bold dark red on Pip
   );
   const status = (s: string) => rowWith(page, `sd-13${s}`).getByTestId("status-button");
   await expect(status("applied")).toHaveText("Applied");
-  await expect(status("applied")).toHaveCSS("font-weight", "700");
-  await expect(status("applied")).toHaveCSS("color", "rgb(21, 87, 36)");
+  await expect(status("applied")).toHaveCSS("font-weight", "600");
+  await expect(status("applied")).toHaveCSS("color", "rgb(28, 72, 184)");
   await expect(status("rejected")).toHaveText("Rejected");
-  await expect(status("rejected")).toHaveCSS("font-weight", "700");
-  await expect(status("rejected")).toHaveCSS("color", "rgb(139, 0, 0)");
-  for (const s of ["screening", "interview", "offer", "hired", "withdrawn"]) {
-    await expect(status(s)).toHaveCSS("font-weight", "700");
-    await expect(status(s)).toHaveCSS("color", "rgb(25, 135, 84)");
+  await expect(status("rejected")).toHaveCSS("font-weight", "600");
+  await expect(status("rejected")).toHaveCSS("color", "rgb(155, 28, 28)");
+  for (const s of ["screening", "interview"]) {
+    await expect(status(s)).toHaveCSS("font-weight", "600");
+    await expect(status(s)).toHaveCSS("color", "rgb(122, 74, 0)");
+  }
+  await expect(status("viewed")).toHaveCSS("color", "rgb(91, 58, 166)");
+  for (const s of ["offer", "hired"]) {
+    await expect(status(s)).toHaveCSS("font-weight", "600");
+    await expect(status(s)).toHaveCSS("color", "rgb(21, 87, 36)");
   }
   await expect(status("closed")).toHaveText("Closed");
   await expect(status("no_response")).toHaveText("No response");
-  for (const s of ["closed", "no_response"]) {
-    await expect(status(s)).toHaveCSS("font-weight", "700");
+  for (const s of ["withdrawn", "closed", "no_response"]) {
+    await expect(status(s)).toHaveCSS("font-weight", "600");
     await expect(status(s)).toHaveCSS("color", "rgb(73, 80, 87)");
   }
   await expect(page.locator(".job-table td").first()).toHaveCSS("font-size", "16px"); // 12pt
@@ -173,12 +178,12 @@ test("scenario 3 / FM-13: Applied bold dark green, Rejected bold dark red on Pip
   await expect(na).toHaveCSS("color", "rgb(108, 117, 125)");
   const searchApplied = rowWith(page, "sd-13sapplied").getByTestId("status-button");
   await expect(searchApplied).toHaveText("Applied");
-  await expect(searchApplied).toHaveCSS("font-weight", "700");
-  await expect(searchApplied).toHaveCSS("color", "rgb(21, 87, 36)");
+  await expect(searchApplied).toHaveCSS("font-weight", "600");
+  await expect(searchApplied).toHaveCSS("color", "rgb(28, 72, 184)");
   const searchRejected = rowWith(page, "sd-13srejected").getByTestId("status-button");
   await expect(searchRejected).toHaveText("Rejected");
-  await expect(searchRejected).toHaveCSS("font-weight", "700");
-  await expect(searchRejected).toHaveCSS("color", "rgb(73, 80, 87)");
+  await expect(searchRejected).toHaveCSS("font-weight", "600");
+  await expect(searchRejected).toHaveCSS("color", "rgb(155, 28, 28)");
 });
 
 test("scenario 4: Pipeline numbers 1, 2, 3 in server order; scenario 12: empty has no number cells", async ({

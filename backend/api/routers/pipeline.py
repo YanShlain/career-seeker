@@ -59,6 +59,28 @@ async def update_job(
         ) from e
 
 
+@router.post("/{job_id}/viewed")
+async def mark_viewed(
+    job_id: str,
+    svc: PipelineService = Depends(get_pipeline_service),
+) -> dict:
+    """The user opened the posting: stage `viewed` if the job has none, else no change."""
+    try:
+        job = await svc.mark_viewed(job_id)
+        return job.model_dump(mode="json")
+    except PipelineServiceError as e:
+        raise HTTPException(
+            status_code=404,
+            detail={"error": e.code, "message": e.message},
+        ) from e
+    except sqlite3.OperationalError as e:
+        # Locked past the busy timeout: nothing was written (applications is written first).
+        raise HTTPException(
+            status_code=503,
+            detail={"error": "storage_unavailable", "message": "Storage is busy, try again"},
+        ) from e
+
+
 @router.post("/{job_id}/interviews")
 async def add_interview(
     job_id: str,

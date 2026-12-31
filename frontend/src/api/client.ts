@@ -180,6 +180,8 @@ export const api = {
       method: "PATCH",
       body: JSON.stringify(patch),
     }),
+  /** Sets the stage to viewed when the job has none; otherwise changes nothing. */
+  markViewed: (jobId: string) => request<PipelineJob>(`/pipeline/${jobId}/viewed`, { method: "POST" }),
   addInterview: (jobId: string, body: Record<string, unknown>) =>
     request<PipelineJob>(`/pipeline/${jobId}/interviews`, {
       method: "POST",

@@ -34,6 +34,7 @@ STAGES = (
     "rejected",
     "closed",
     "no_response",
+    "viewed",
 )
 
 

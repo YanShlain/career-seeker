@@ -292,6 +292,7 @@ STAGES = (
     "rejected",
     "closed",
     "no_response",
+    "viewed",
 )
 
 # The applications table as it was before this job: the CHECK has no 'rejected'.
@@ -366,7 +367,7 @@ def _insert_status(path: Path, position_id: str, status: str) -> None:
 async def test_edge_applications_check_accepts_rejected(
     store: SqliteStore, db_path: Path
 ) -> None:
-    # Given a new store, When every one of the 9 stages is written, Then all are stored (FR-2)
+    # Given a new store, When every one of the 10 stages is written, Then all are stored (FR-2)
     t0 = datetime(2026, 12, 1, 10, 0, tzinfo=UTC)
     for i, stage in enumerate(STAGES):
         await store.record_status("1001", "Acme Corp", "Engineer", stage, t0 + timedelta(i))
@@ -412,7 +413,7 @@ def test_risk_fm1_old_check_migrated_rows_kept(db_path: Path) -> None:
     assert "'rejected'" in _applications_sql(db_path)
     assert "applications_new" not in _table_names(db_path)
     assert _rows(db_path, "SELECT position_id FROM positions") == [("9001",)]
-    # A rejected row is accepted; values outside the 9 stages are still refused
+    # A rejected row is accepted; values outside the 10 stages are still refused
     changed_at = datetime(2026, 12, 2, 9, 0, tzinfo=UTC)
     asyncio.run(store.record_status("9001", "Legacy One", "Engineer 9001", "rejected", changed_at))
     with closing(sqlite3.connect(db_path)) as conn, pytest.raises(sqlite3.IntegrityError):
@@ -463,7 +464,7 @@ def test_risk_fm2_concurrent_migration(db_path: Path) -> None:
 
 
 def test_check_without_closed_and_no_response_is_migrated(db_path: Path) -> None:
-    # Given a database whose CHECK has 'rejected' but not the two newest stages
+    # Given a database whose CHECK has 'rejected' but not the newer stages
     with closing(sqlite3.connect(db_path)) as conn, conn:
         conn.executescript(_OLD_SCHEMA.replace("'withdrawn')", "'withdrawn','rejected')"))
         conn.executemany(
@@ -476,10 +477,11 @@ def test_check_without_closed_and_no_response_is_migrated(db_path: Path) -> None
 
     SqliteStore(db_path)
 
-    # Then every row is kept in order and both new stages are accepted
+    # Then every row is kept in order and the new stages are accepted
     assert _rows(db_path, f"SELECT {_APP_COLUMNS} FROM applications ORDER BY rowid") == before
     _insert_status(db_path, "9001", "closed")
     _insert_status(db_path, "9002", "no_response")
+    _insert_status(db_path, "9003", "viewed")
 
 
 async def test_risk_fm5_equal_timestamps_latest_is_last_inserted(store: SqliteStore) -> None:

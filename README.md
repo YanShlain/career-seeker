@@ -280,6 +280,7 @@ There is no Apply or Confirm endpoint: a job is in the pipeline once it has a pr
 | GET | `/pipeline` | List jobs that have a stage (latest stage wins), sorted by position |
 | GET | `/pipeline/{job_id}` | Job details |
 | PATCH | `/pipeline/{job_id}` | Set the progress stage (`{"progress_stage": ...}`); 503 `storage_unavailable` when SQLite is busy |
+| POST | `/pipeline/{job_id}/viewed` | Stage `viewed`, only if the job has none |
 | POST | `/pipeline/{job_id}/interviews` | Add interview event |
 | PATCH | `/pipeline/{job_id}/interviews/{event_id}` | Update interview |
 | DELETE | `/pipeline/{job_id}/interviews/{event_id}` | Remove interview |
@@ -300,7 +301,7 @@ curl -s -X PATCH http://localhost:8000/api/v1/pipeline/JOB_ID \
   -d "{\"progress_stage\":\"screening\"}"
 ```
 
-Progress stages: `applied`, `screening`, `interview`, `offer`, `hired`, `withdrawn`, `rejected`, `closed` (the position is no longer open: filled or cancelled), `no_response` (the company stopped answering). Any other value is a 422. A `rejected` position never appears in search results again (set another stage to bring it back). The first start after upgrading migrates `DATA_DIR/history.db` in place (rows kept); copy that folder first if you want a backup.
+Progress stages: `viewed` (set by itself when the posting is opened from the app and the job has no stage yet), `applied`, `screening`, `interview`, `offer`, `hired`, `withdrawn`, `rejected`, `closed` (the position is no longer open: filled or cancelled), `no_response` (the company stopped answering). Any other value is a 422. A `rejected` position never appears in search results again (set another stage to bring it back). The first start after upgrading migrates `DATA_DIR/history.db` in place (rows kept); copy that folder first if you want a backup.
 
 **Interviews:**
 

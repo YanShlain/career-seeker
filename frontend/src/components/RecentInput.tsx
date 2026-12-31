@@ -1,8 +1,9 @@
-import { useRef, useState, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 
 interface Props {
   id: string;
   label: string;
+  icon: ReactNode;
   value: string;
   onChange: (value: string) => void;
   /** Values of earlier searches, newest first. */
@@ -12,7 +13,7 @@ interface Props {
 }
 
 /** A text box with a dropdown of recent values. Picking one fills the box; it does not search. */
-export function RecentInput({ id, label, value, onChange, options, onOpen }: Props) {
+export function RecentInput({ id, label, icon, value, onChange, options, onOpen }: Props) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,8 +48,9 @@ export function RecentInput({ id, label, value, onChange, options, onOpen }: Pro
 
   return (
     <div className="field recent-input">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className="sr-only">{label}</label>
       <div className="recent-box">
+        <span className="box-icon">{icon}</span>
         <input
           ref={inputRef}
           id={id}

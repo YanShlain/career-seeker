@@ -18,7 +18,7 @@ _APPLICATIONS = """CREATE TABLE {name} (
   position_name     TEXT NOT NULL,
   status            TEXT NOT NULL CHECK (status IN
                       ('applied','screening','interview','offer','hired','withdrawn','rejected',
-                       'closed','no_response')),
+                       'closed','no_response','viewed')),
   status_changed_at TEXT NOT NULL,
   PRIMARY KEY (position_id, status)
 )"""
@@ -121,7 +121,7 @@ class SqliteStore:
                 row = conn.execute(
                     "SELECT sql FROM sqlite_master WHERE type='table' AND name='applications'"
                 ).fetchone()
-                if row is not None and "'no_response'" not in row[0]:
+                if row is not None and "'viewed'" not in row[0]:
                     conn.execute(_APPLICATIONS.format(name="applications_new"))
                     conn.execute(
                         "INSERT INTO applications_new(position_id, company, position_name, "
