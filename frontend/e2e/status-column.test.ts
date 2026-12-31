@@ -244,7 +244,7 @@ test("scenario 15 / FR-12: Pipeline is one table of staged jobs, without tabs, R
     for (const name of ["Confirm applied", "Confirm skipped", "Re-open URLs", "Mark rejected"]) {
       await expect(page.getByRole("button", { name })).toHaveCount(0);
     }
-    await expect(table(page).locator("input[type=checkbox]")).toHaveCount(0);
+    await expect(table(page).locator("table input[type=checkbox]")).toHaveCount(0);
     await expect(page.getByTestId("exclude-company")).toHaveCount(0);
   }
   // Flow 4: the list is fetched without query parameters

@@ -139,3 +139,25 @@ test("opening a posting marks a job without a status as viewed and leaves other 
   await expect(status("n3")).toHaveText("Applied");
   expect(viewed).toEqual(["n1", "n2"]);
 });
+
+test("Top applicant only keeps just the tagged jobs, until it is switched off or filters are cleared", async ({
+  page,
+}) => {
+  await openHistory(page, [
+    job("a", { top_applicant: true }),
+    job("b", { top_applicant: false }),
+    job("c", { top_applicant: null }),
+  ]);
+  const only = page.getByLabel("Top applicant only");
+  await only.check();
+  await expect(page.locator("tbody tr")).toHaveCount(1);
+  await expect(page.locator("tbody tr")).toContainText("Layout Role a");
+  await expect(page.getByTestId("filtered-count")).toHaveText("Showing 1 of 3");
+  await only.uncheck();
+  await expect(page.locator("tbody tr")).toHaveCount(3);
+
+  await only.check();
+  await page.getByTestId("clear-filters").click();
+  await expect(only).not.toBeChecked();
+  await expect(page.locator("tbody tr")).toHaveCount(3);
+});
