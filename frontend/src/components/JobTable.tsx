@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { JobRow } from "../api/client";
+import { ColumnsIcon } from "./icons";
 
 interface Props {
   rows: JobRow[];
-  onStatusClick: (job: JobRow) => void;
+  /** Opens the job: a click on its Status or anywhere on its row except links and buttons. */
+  onOpen: (job: JobRow) => void;
+  /** The user opened the posting on LinkedIn. */
+  onView: (job: JobRow) => void;
+  /** The open job; its row is highlighted. */
+  selectedId?: string;
+  /** Shown instead of rows when there are none. */
+  empty: string;
   /** When given, the X buttons are rendered; the promise settles when the request is done. */
   onExcludeCompany?: (row: JobRow) => Promise<void>;
   onExcludePosition?: (row: JobRow) => Promise<void>;
@@ -15,7 +23,10 @@ type SortDir = "asc" | "desc";
 type SortValue = number | string | null;
 
 interface Actions {
-  onStatusClick: (job: JobRow) => void;
+  onOpen: (job: JobRow) => void;
+  onView: (job: JobRow) => void;
+  /** Columns not shown; the Position cell carries some of their values. */
+  hidden: Set<string>;
   excludeCompany?: (row: JobRow) => void;
   excludePosition?: (row: JobRow) => void;
   isPending: (id: string) => boolean;
@@ -92,27 +103,58 @@ export function formatStatusDate(iso: string | null | undefined): string {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+function CompanyName({ row: r, actions: a }: { row: JobRow; actions: Actions }) {
+  return (
+    <>
+      {r.company}
+      {a.excludeCompany && (
+        <button
+          className="x-btn"
+          data-testid="exclude-company"
+          aria-label={`Exclude company ${r.company}`}
+          title="Hide this company now and in future searches"
+          disabled={a.isPending(`c:${companyKey(r.company)}`)}
+          onClick={() => a.excludeCompany?.(r)}
+        >
+          X
+        </button>
+      )}
+    </>
+  );
+}
+
+/** Company, location and work type under the job title, when they have no column of their own. */
+function JobSubline({ row, actions }: { row: JobRow; actions: Actions }) {
+  const parts: ReactNode[] = [];
+  if (actions.hidden.has("company")) parts.push(<CompanyName key="company" row={row} actions={actions} />);
+  if (actions.hidden.has("location") && row.location) parts.push(row.location);
+  if (actions.hidden.has("work_type") && row.work_type) parts.push(row.work_type);
+  if (!parts.length) return null;
+  return (
+    <div className="job-sub">
+      {parts.map((part, i) => (
+        <span key={i}>{part}</span>
+      ))}
+    </div>
+  );
+}
+
+/** Pill color of a status. */
+const STAGE_CLASS: Record<string, string> = {
+  viewed: "status-viewed",
+  applied: "status-applied",
+  screening: "status-active",
+  interview: "status-active",
+  offer: "status-won",
+  hired: "status-won",
+  rejected: "status-rejected",
+};
+
 const COLUMNS: Column[] = [
   {
     key: "company",
     label: "Company",
-    render: (r, a) => (
-      <>
-        {r.company}
-        {a.excludeCompany && (
-          <button
-            className="x-btn"
-            data-testid="exclude-company"
-            aria-label={`Exclude company ${r.company}`}
-            title="Hide this company now and in future searches"
-            disabled={a.isPending(`c:${companyKey(r.company)}`)}
-            onClick={() => a.excludeCompany?.(r)}
-          >
-            X
-          </button>
-        )}
-      </>
-    ),
+    render: (r, a) => <CompanyName row={r} actions={a} />,
     sortValue: (r) => text(r.company),
     filter: "list",
     filterText: (r) => r.company,
@@ -123,7 +165,16 @@ const COLUMNS: Column[] = [
     render: (r, a) => (
       <>
         {/^https?:\/\//i.test(r.url) ? (
-          <a className="position-link" data-testid="position-link" href={r.url} target="_blank" rel="noreferrer">
+          <a
+            className="position-link"
+            data-testid="position-link"
+            href={r.url}
+            title={r.position}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => a.onView(r)}
+            onAuxClick={(e) => e.button === 1 && a.onView(r)}
+          >
             {r.position}
           </a>
         ) : (
@@ -154,6 +205,7 @@ const COLUMNS: Column[] = [
             X
           </button>
         )}
+        <JobSubline row={r} actions={a} />
       </>
     ),
     sortValue: (r) => text(r.position),
@@ -199,7 +251,7 @@ const COLUMNS: Column[] = [
       if (text == null) return null;
       return (
         <>
-          {text}
+          <span className="num">{text}</span>
           {r.fast_growing && (
             <>
               {" "}
@@ -218,7 +270,7 @@ const COLUMNS: Column[] = [
   {
     key: "match_score",
     label: "Score",
-    render: (r) => r.match_score?.toFixed(1) ?? "—",
+    render: (r) => <span className="num">{r.match_score?.toFixed(1) ?? "—"}</span>,
     sortValue: (r) => r.match_score ?? null,
     filter: "condition",
     cellClass: (r) =>
@@ -246,20 +298,10 @@ const COLUMNS: Column[] = [
     render: (r, a) => (
       <button
         type="button"
-        className={
-          r.progress_stage === "applied"
-            ? "status-btn status-applied"
-            : r.progress_stage === "rejected"
-              ? "status-btn status-rejected"
-              : r.progress_stage === "closed" || r.progress_stage === "no_response"
-                ? "status-btn status-ended"
-                : r.progress_stage
-                  ? "status-btn status-stage"
-                  : "status-btn status-na"
-        }
+        className={`status-btn ${r.progress_stage ? (STAGE_CLASS[r.progress_stage] ?? "status-ended") : "status-na"}`}
         data-testid="status-button"
         title="Open details"
-        onClick={() => a.onStatusClick(r)}
+        onClick={() => a.onOpen(r)}
       >
         {stageLabel(r.progress_stage)}
       </button>
@@ -300,6 +342,65 @@ function loadOrder(): string[] {
   } catch {
     return DEFAULT_ORDER;
   }
+}
+
+/** Always shown: Position names the job and Status opens it. */
+const FIXED_COLUMNS = new Set(["position", "progress_stage"]);
+const DEFAULT_HIDDEN = ["company", "employees_on_linkedin", "location", "work_type"];
+const HIDDEN_STORAGE_KEY = "rr.jobTable.hiddenColumns";
+
+function loadHidden(): Set<string> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(HIDDEN_STORAGE_KEY) || "null");
+    if (Array.isArray(saved)) return new Set(saved.filter((k) => BY_KEY.has(k) && !FIXED_COLUMNS.has(k)));
+  } catch {
+    /* unreadable: use the default */
+  }
+  return new Set(DEFAULT_HIDDEN);
+}
+
+/** Button with a checkbox per optional column. */
+function ColumnsMenu({
+  columns,
+  hidden,
+  onToggle,
+}: {
+  columns: Column[];
+  hidden: Set<string>;
+  onToggle: (key: string) => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="columns-menu" ref={ref}>
+      <button data-testid="columns-button" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <ColumnsIcon /> Columns
+      </button>
+      {open && (
+        <div className="columns-list" data-testid="columns-list" role="group" aria-label="Columns to show">
+          {columns.map((c) => (
+            <label key={c.key}>
+              <input type="checkbox" checked={!hidden.has(c.key)} onChange={() => onToggle(c.key)} />
+              {c.label}
+            </label>
+          ))}
+        </div>
+      )}
+    </div>
+  );
 }
 
 function compareValues(va: SortValue, vb: SortValue, dir: SortDir): number {
@@ -574,13 +675,17 @@ function FilterMenu({
 
 export function JobTable({
   rows,
-  onStatusClick,
+  onOpen,
+  onView,
+  selectedId,
+  empty,
   onExcludeCompany,
   onExcludePosition,
   showDate = false,
 }: Props) {
   const [sort, setSort] = useState<SortKey[]>([]);
   const [order, setOrder] = useState<string[]>(loadOrder);
+  const [hidden, setHidden] = useState<Set<string>>(loadHidden);
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [dropKey, setDropKey] = useState<string | null>(null);
   /** Per list column: the values whose checkbox is cleared. New values show up checked. */
@@ -598,7 +703,28 @@ export function JobTable({
     }
   }, [order]);
 
-  const columns = order.filter((k) => showDate || k !== DATE_KEY).map((k) => BY_KEY.get(k)!);
+  useEffect(() => {
+    try {
+      localStorage.setItem(HIDDEN_STORAGE_KEY, JSON.stringify([...hidden]));
+    } catch {
+      /* storage unavailable: the choice just isn't remembered */
+    }
+  }, [hidden]);
+
+  /** Hiding a column also drops its filter and sort, so nothing invisible shapes the list. */
+  const toggleColumn = (key: string) => {
+    const next = new Set(hidden);
+    if (!next.delete(key)) {
+      next.add(key);
+      setSort((s) => s.filter((k) => k.key !== key));
+      setExcludedValues((f) => ({ ...f, [key]: new Set() }));
+      setConditions((f) => ({ ...f, [key]: NO_CONDITION }));
+    }
+    setHidden(next);
+  };
+
+  const available = order.filter((k) => showDate || k !== DATE_KEY).map((k) => BY_KEY.get(k)!);
+  const columns = available.filter((c) => !hidden.has(c.key));
   /** Row numbers follow the rows given by the server, not the sort or filter. */
   const numbers = useMemo(() => new Map(rows.map((r, i) => [r.job_id, i + 1])), [rows]);
   const isDefaultOrder = order.join() === DEFAULT_ORDER.join();
@@ -669,7 +795,9 @@ export function JobTable({
     );
   };
   const actions: Actions = {
-    onStatusClick,
+    onOpen,
+    onView,
+    hidden,
     excludeCompany:
       onExcludeCompany && ((r) => runExclude(`c:${companyKey(r.company)}`, () => onExcludeCompany(r))),
     excludePosition:
@@ -692,7 +820,6 @@ export function JobTable({
   return (
     <>
       <div className="table-hint">
-        <span>Click a header to sort, Shift+click to add another sort, use the funnel to filter, drag to reorder.</span>
         {filtering && (
           <span data-testid="filtered-count">
             Showing {sortedRows.length} of {rows.length}
@@ -720,6 +847,11 @@ export function JobTable({
             Reset column order
           </button>
         )}
+        <ColumnsMenu
+          columns={available.filter((c) => !FIXED_COLUMNS.has(c.key))}
+          hidden={hidden}
+          onToggle={toggleColumn}
+        />
       </div>
       <div className="table-scroll">
         <table className="job-table">
@@ -805,7 +937,14 @@ export function JobTable({
           </thead>
           <tbody>
             {sortedRows.map((row) => (
-              <tr key={row.job_id}>
+              <tr
+                key={row.job_id}
+                className={row.job_id === selectedId ? "selected" : undefined}
+                onClick={(e) => {
+                  const onControl = (e.target as Element).closest("a, button");
+                  if (!onControl && !window.getSelection()?.toString()) onOpen(row);
+                }}
+              >
                 <td data-testid="row-number">{numbers.get(row.job_id)}</td>
                 {columns.map((c) => (
                   <td key={c.key} className={c.cellClass?.(row)}>
@@ -816,6 +955,7 @@ export function JobTable({
             ))}
           </tbody>
         </table>
+        {rows.length === 0 && empty && <div className="table-empty">{empty}</div>}
       </div>
       {menu && menuColumn && (
         <FilterMenu

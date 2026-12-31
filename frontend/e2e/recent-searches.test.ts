@@ -60,6 +60,6 @@ test("without earlier searches the dropdown says so, and a click elsewhere close
   await page.goto("/");
   await page.getByTestId("search-keywords-toggle").click();
   await expect(page.getByTestId("search-keywords-list")).toHaveText("No recent searches yet");
-  await page.getByTestId("max-days").click();
+  await page.getByRole("heading", { name: "Search" }).click();
   await expect(page.getByTestId("search-keywords-list")).toHaveCount(0);
 });

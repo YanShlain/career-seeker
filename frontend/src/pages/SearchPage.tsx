@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { api, type JobRow } from "../api/client";
 import { DetailsPanel } from "../components/DetailsPanel";
 import { JobTable } from "../components/JobTable";
+import { PinIcon, SearchIcon } from "../components/icons";
 import { RecentInput } from "../components/RecentInput";
 import { MAX_PAGES, useSearch } from "../state/SearchContext";
 
@@ -114,6 +115,20 @@ export function SearchPage() {
     }
   };
 
+  /** Opening a posting on LinkedIn marks a job without a status as viewed. */
+  const markViewed = async (job: JobRow) => {
+    if (job.progress_stage) return;
+    try {
+      const full = await api.markViewed(job.job_id);
+      setRows((prev) =>
+        prev.map((r) => (r.job_id === full.job_id ? { ...r, progress_stage: full.progress_stage } : r))
+      );
+      setSelectedJob((prev) => (prev?.job_id === full.job_id ? full : prev));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Could not mark the job as viewed");
+    }
+  };
+
   return (
     <div className={selectedJob ? "page split with-details" : "page split"}>
       <div className="main-pane fill">
@@ -150,10 +165,11 @@ export function SearchPage() {
           </div>
         ))}
         <div className="search-form">
-          <div className="form-row text-row">
+          <div className="search-row">
             <RecentInput
               id="search-keywords"
               label="Keywords"
+              icon={<SearchIcon />}
               value={keywords}
               onChange={setKeywords}
               options={recent.data?.keywords ?? []}
@@ -162,37 +178,53 @@ export function SearchPage() {
             <RecentInput
               id="search-location"
               label="Location"
+              icon={<PinIcon />}
               value={location}
               onChange={setLocation}
               options={recent.data?.locations ?? []}
               onOpen={recent.refetch}
             />
+            <button data-testid="search-button" className="primary" onClick={runSearch} disabled={loading}>
+              {loading ? "Searching…" : "Search"}
+            </button>
+            {loading && (
+              <button
+                data-testid="stop-button"
+                className="danger"
+                onClick={stopSearch}
+                title="Stop fetching jobs; the results found so far stay"
+              >
+                Stop
+              </button>
+            )}
           </div>
-          <div className="form-row">
-            <label className="field">
-              <span>Max age (days)</span>
+          <div className="chips">
+            <label className="chip">
+              Max age (days)
               <input
                 data-testid="max-days"
                 type="number"
+                placeholder="Any"
                 min={1}
                 max={365}
                 value={maxDays}
                 onChange={(e) => setMaxDays(e.target.value)}
               />
             </label>
-            <label className="field">
-              <span>Min match score</span>
+            <label className="chip">
+              Min match score
               <input
                 data-testid="min-score"
                 type="number"
+                placeholder="Any"
                 min={0}
                 max={100}
                 value={minScore}
                 onChange={(e) => setMinScore(e.target.value)}
               />
             </label>
-            <label className="field">
-              <span>Pages</span>
+            <label className="chip">
+              Pages
               <input
                 data-testid="max-pages"
                 type="number"
@@ -202,50 +234,33 @@ export function SearchPage() {
                 onChange={(e) => setMaxPages(e.target.value)}
               />
             </label>
-            <div className="field">
-              <span>Work type</span>
-              <div className="checks">
-                <label>
-                  <input
-                    data-testid="work-onsite"
-                    type="checkbox"
-                    checked={onsite}
-                    onChange={(e) => setOnsite(e.target.checked)}
-                  />
-                  On-site
-                </label>
-                <label>
-                  <input
-                    data-testid="work-hybrid"
-                    type="checkbox"
-                    checked={hybrid}
-                    onChange={(e) => setHybrid(e.target.checked)}
-                  />
-                  Hybrid
-                </label>
-              </div>
-            </div>
-            <div className="actions">
-              <button data-testid="search-button" className="primary" onClick={runSearch} disabled={loading}>
-                {loading ? "Searching…" : "Search"}
-              </button>
-              {loading && (
-                <button
-                  data-testid="stop-button"
-                  className="danger"
-                  onClick={stopSearch}
-                  title="Stop fetching jobs; the results found so far stay"
-                >
-                  Stop
-                </button>
-              )}
-            </div>
+            <label className="chip" title="With neither On-site nor Hybrid ticked, any work type is searched">
+              <input
+                data-testid="work-onsite"
+                type="checkbox"
+                checked={onsite}
+                onChange={(e) => setOnsite(e.target.checked)}
+              />
+              On-site
+            </label>
+            <label className="chip" title="With neither On-site nor Hybrid ticked, any work type is searched">
+              <input
+                data-testid="work-hybrid"
+                type="checkbox"
+                checked={hybrid}
+                onChange={(e) => setHybrid(e.target.checked)}
+              />
+              Hybrid
+            </label>
           </div>
         </div>
         <div data-testid="results-table" className="table-area">
           <JobTable
             rows={rows}
-            onStatusClick={openDetails}
+            onOpen={openDetails}
+            onView={markViewed}
+            selectedId={selectedJob?.job_id}
+            empty={loading ? "Searching LinkedIn…" : elapsedMs === null ? "Run a search to see jobs here" : "No jobs to show"}
             onExcludeCompany={excludeCompany}
             onExcludePosition={excludePosition}
           />
@@ -270,6 +285,7 @@ export function SearchPage() {
       </div>
       <DetailsPanel
         job={selectedJob}
+        onView={markViewed}
         onUpdated={() => selectedJob && openDetails(selectedJob)}
         onClose={() => setSelectedJob(null)}
       />

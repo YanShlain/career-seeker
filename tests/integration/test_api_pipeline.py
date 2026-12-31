@@ -40,6 +40,7 @@ STAGES = (
     "rejected",
     "closed",
     "no_response",
+    "viewed",
 )
 INVALID_STAGES: tuple[Any, ...] = ("in_progress", "submitted", "skipped", "Rejected", "", 123)
 STORAGE_BUSY = {"detail": {"error": "storage_unavailable", "message": "Storage is busy, try again"}}
@@ -202,6 +203,24 @@ def test_example_get_job_latest_stage_no_lifecycle_key(client: TestClient) -> No
     # Then it says screening and carries no lifecycle_status key
     assert body["progress_stage"] == "screening"
     assert "lifecycle_status" not in body
+
+
+def test_viewed_is_set_once_and_never_replaces_a_stage(client: TestClient) -> None:
+    _search(client)
+    # Given a job without a stage, When its posting is opened, Then it is in the pipeline, dated
+    resp = client.post(f"{PIPELINE}/1001/viewed")
+    assert resp.status_code == 200
+    first = resp.json()
+    assert first["progress_stage"] == "viewed"
+    assert first["status_changed_at"] is not None
+    assert _stages(_listed(client)) == {"1001": "viewed"}
+    # Opened again: the first date stays
+    assert client.post(f"{PIPELINE}/1001/viewed").json() == first
+    # A job with a stage keeps it
+    _patch(client, "1001", {"progress_stage": "applied"})
+    assert client.post(f"{PIPELINE}/1001/viewed").json()["progress_stage"] == "applied"
+    assert _get(client, "1001")["progress_stage"] == "applied"
+    assert client.post(f"{PIPELINE}/nope/viewed").status_code == 404
 
 
 def test_example_list_pipeline_only_staged_jobs(client: TestClient) -> None:

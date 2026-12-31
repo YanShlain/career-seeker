@@ -69,6 +69,13 @@ class PipelineService:
             await self._jobs.upsert_pipeline(job)
         return await self._shown(job)
 
+    async def mark_viewed(self, job_id: str) -> PipelineJob:
+        """Set the stage to viewed, dated now, only when the job has no stage yet."""
+        job = await self.get_details(job_id)
+        if job.progress_stage is not None:
+            return job
+        return await self.update(job_id, ProgressStage.VIEWED)
+
     async def add_interview(
         self,
         job_id: str,

@@ -2,6 +2,7 @@ from enum import StrEnum
 
 
 class ProgressStage(StrEnum):
+    VIEWED = "viewed"  # the posting was opened on LinkedIn
     APPLIED = "applied"
     SCREENING = "screening"
     INTERVIEW = "interview"

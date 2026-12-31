@@ -12,6 +12,7 @@ type Row = Record<string, unknown> & { job_id: string; company: string; position
 
 // The dropdown texts; the value of "no response" is no_response.
 const STAGES = [
+  "viewed",
   "applied",
   "screening",
   "interview",
@@ -23,7 +24,7 @@ const STAGES = [
   "no response",
 ];
 const NA_COLOR = "rgb(108, 117, 125)";
-const STAGE_COLOR = "rgb(25, 135, 84)"; // #198754, bold green
+const STAGE_COLOR = "rgb(122, 74, 0)"; // amber: screening and interview
 
 const stubRow = (job_id: string, extra: Record<string, unknown> = {}): Row => ({
   job_id,
@@ -112,7 +113,7 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 
-test("scenario 9 / FR-4: Status shows the stage capitalized as a bold green button; no stage is a regular grey N/A button", async ({
+test("scenario 9 / FR-4: Status shows the stage capitalized as a colored pill; no stage is a regular grey N/A button", async ({
   page,
 }) => {
   await searchStubbed(page, [
@@ -126,7 +127,7 @@ test("scenario 9 / FR-4: Status shows the stage capitalized as a bold green butt
   await expect(staged).toHaveAccessibleName("Screening");
   await expect(staged).toHaveAttribute("type", "button");
   await expect(staged).not.toHaveClass(/\bstatus-na\b/);
-  await expect(staged).toHaveCSS("font-weight", "700");
+  await expect(staged).toHaveCSS("font-weight", "600");
   await expect(staged).toHaveCSS("color", STAGE_COLOR);
 
   const na = statusOf(rowWith(page, "Status Role st-9b"));
@@ -158,12 +159,14 @@ test("scenario 10 / FM-16: a Status click (stage or N/A) opens the panel; the Po
   await statusOf(naRow).click();
   await getJob;
   await expect(panel(page)).toBeVisible();
-  await expect(panel(page)).toContainText("Status Role st-10b — Status Co st-10b");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Status Role st-10b");
+  await expect(panel(page)).toContainText("Status Co st-10b");
   await page.getByTestId("details-close").click();
   await expect(panel(page)).toHaveCount(0);
 
   await statusOf(rowWith(page, "Status Role st-10a")).click();
-  await expect(panel(page)).toContainText("Status Role st-10a — Status Co st-10a");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Status Role st-10a");
+  await expect(panel(page)).toContainText("Status Co st-10a");
   await page.getByTestId("details-close").click();
   await expect(panel(page)).toHaveCount(0);
 
@@ -175,7 +178,7 @@ test("scenario 10 / FM-16: a Status click (stage or N/A) opens the panel; the Po
   await tab.close();
 });
 
-test("scenario 12 / scenario 13: no lifecycle select; Progress lists 9 stages; rejected removes the row from the results", async ({
+test("scenario 12 / scenario 13: no lifecycle select; Progress lists 10 stages; rejected removes the row from the results", async ({
   page,
 }) => {
   const { patches } = await stubPipeline(page, [stubRow("st-13", { progress_stage: null })]);
@@ -262,7 +265,8 @@ test("scenario 16: on the Pipeline page a Status click opens the panel; a stage 
   const listedBefore = listUrls.length;
 
   await statusOf(row).click();
-  await expect(panel(page)).toContainText("Pipe Role Sixteen — Status Co st-16");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Pipe Role Sixteen");
+  await expect(panel(page)).toContainText("Status Co st-16");
   await page.getByTestId("details-progress").selectOption("interview");
 
   await expect.poll(() => patches).toEqual([{ id: "st-16", body: { progress_stage: "interview" } }]);
@@ -332,7 +336,8 @@ test("scenario 23 / NFR-4: Tab reaches the Position link and the Status button; 
 
   await page.keyboard.press("Enter");
   await expect(panel(page)).toBeVisible();
-  await expect(panel(page)).toContainText("Status Role st-23 — Status Co st-23");
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("Status Role st-23");
+  await expect(panel(page)).toContainText("Status Co st-23");
 });
 
 test("perf: 100 rows with Status buttons", async ({ page }) => {
