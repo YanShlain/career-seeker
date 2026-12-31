@@ -204,8 +204,8 @@ test("progress-status-column scenario 8: no URL column and no checkbox in the ta
   await expect(page.getByTestId("col-url")).toHaveCount(0);
   await expect(page.getByTestId("col-lifecycle_status")).toHaveCount(0);
   await expect(page.getByTestId("col-progress_stage")).toBeVisible();
-  await expect(table(page).locator("input[type=checkbox]")).toHaveCount(0);
-  await expect(table(page).getByRole("checkbox")).toHaveCount(0);
+  await expect(table(page).locator("table input[type=checkbox]")).toHaveCount(0);
+  await expect(table(page).getByRole("table").getByRole("checkbox")).toHaveCount(0);
 });
 
 test("progress-status-column scenario 14: no Apply (N) button; the top menu has Search and History only", async ({
@@ -408,7 +408,7 @@ const BOUNDARY_ROWS = [
   stubRow("b6", { position: "Bound F", match_score: 100 }),
 ];
 
-test("scenarios 17, 18 / FM-17: Score and Growth highlight boundaries and colors", async ({
+test("scenarios 17, 18 / FM-17: Score highlight boundaries and colors; Growth is plain", async ({
   page,
 }) => {
   await searchStubbed(page, BOUNDARY_ROWS);
@@ -422,12 +422,13 @@ test("scenarios 17, 18 / FM-17: Score and Growth highlight boundaries and colors
   await expect(await score("Bound A")).not.toHaveClass(HIGHLIGHT);
   await expect(await score("Bound C")).not.toHaveClass(HIGHLIGHT);
 
-  await expect(await growth("Bound B")).toHaveClass(/\bhl-good\b/);
+  await expect(await growth("Bound B")).not.toHaveClass(HIGHLIGHT);
+  await expect(await growth("Bound B")).toHaveCSS("background-color", "rgba(0, 0, 0, 0)");
   await expect(await growth("Bound A")).not.toHaveClass(HIGHLIGHT);
   await expect(await growth("Bound C")).not.toHaveClass(HIGHLIGHT);
   await expect(await growth("Bound D")).not.toHaveClass(HIGHLIGHT);
 
-  for (const good of [await score("Bound B"), await growth("Bound B")]) {
+  for (const good of [await score("Bound B")]) {
     await expect(good.locator(".num")).toHaveCSS("background-color", GOOD_BG);
     await expect(good.locator(".num")).toHaveCSS("color", GOOD_FG);
     await expect(good.locator(".num")).toHaveCSS("font-weight", "600");

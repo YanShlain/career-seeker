@@ -251,7 +251,7 @@ const COLUMNS: Column[] = [
       if (text == null) return null;
       return (
         <>
-          <span className="num">{text}</span>
+          {text}
           {r.fast_growing && (
             <>
               {" "}
@@ -265,7 +265,6 @@ const COLUMNS: Column[] = [
     },
     sortValue: (r) => r.headcount_growth_pct ?? null,
     filter: "condition",
-    cellClass: (r) => ((r.headcount_growth_pct ?? 0) > 20 ? "hl-good" : undefined),
   },
   {
     key: "match_score",
@@ -691,6 +690,7 @@ export function JobTable({
   /** Per list column: the values whose checkbox is cleared. New values show up checked. */
   const [excludedValues, setExcludedValues] = useState<Record<string, Set<string>>>({});
   const [conditions, setConditions] = useState<Record<string, Condition>>({});
+  const [topOnly, setTopOnly] = useState(false);
   const [menu, setMenu] = useState<{ key: string; anchor: HTMLElement } | null>(null);
   const [pending, setPending] = useState<Set<string>>(new Set());
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -736,8 +736,9 @@ export function JobTable({
       const t = columnTest(c, excludedValues[c.key], conditions[c.key]);
       if (t) out[c.key] = t;
     }
+    if (topOnly) out.top_applicant = (r) => !!r.top_applicant;
     return out;
-  }, [excludedValues, conditions]);
+  }, [excludedValues, conditions, topOnly]);
 
   const filteredRows = useMemo(() => {
     const all = Object.values(tests);
@@ -820,6 +821,15 @@ export function JobTable({
   return (
     <>
       <div className="table-hint">
+        <label className="chip" title="Show only jobs where LinkedIn says you'd be a top applicant">
+          <input
+            data-testid="top-applicant-only"
+            type="checkbox"
+            checked={topOnly}
+            onChange={(e) => setTopOnly(e.target.checked)}
+          />
+          Top applicant only
+        </label>
         {filtering && (
           <span data-testid="filtered-count">
             Showing {sortedRows.length} of {rows.length}
@@ -832,6 +842,7 @@ export function JobTable({
             onClick={() => {
               setExcludedValues({});
               setConditions({});
+              setTopOnly(false);
             }}
           >
             Clear filters
