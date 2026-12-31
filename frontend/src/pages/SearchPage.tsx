@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { api, type JobRow } from "../api/client";
 import { DetailsPanel } from "../components/DetailsPanel";
+import { ExcludedCompanies } from "../components/ExcludedCompanies";
 import { JobTable } from "../components/JobTable";
 import { PinIcon, SearchIcon } from "../components/icons";
 import { RecentInput } from "../components/RecentInput";
@@ -32,6 +33,8 @@ export function SearchPage() {
     setOnsite,
     hybrid,
     setHybrid,
+    topOnly,
+    setTopOnly,
     maxPages,
     setMaxPages,
     rows,
@@ -50,6 +53,7 @@ export function SearchPage() {
   } = useSearch();
   const recent = useQuery({ queryKey: ["recent-searches"], queryFn: api.getRecentSearches });
   const [selectedJob, setSelectedJob] = useState<JobRow | null>(null);
+  const [showExcluded, setShowExcluded] = useState(false);
 
   // Back from the Pipeline page: bring kept rows in step with stages changed there.
   useEffect(() => {
@@ -243,6 +247,15 @@ export function SearchPage() {
               />
               On-site
             </label>
+            <label className="chip" title="Show only the results where LinkedIn says you'd be a top applicant">
+              <input
+                data-testid="top-applicant-only"
+                type="checkbox"
+                checked={topOnly}
+                onChange={(e) => setTopOnly(e.target.checked)}
+              />
+              Top applicant only
+            </label>
             <label className="chip" title="With neither On-site nor Hybrid ticked, any work type is searched">
               <input
                 data-testid="work-hybrid"
@@ -252,6 +265,14 @@ export function SearchPage() {
               />
               Hybrid
             </label>
+            <button
+              type="button"
+              className="push-right"
+              data-testid="excluded-companies-button"
+              onClick={() => setShowExcluded(true)}
+            >
+              Excluded companies
+            </button>
           </div>
         </div>
         <div data-testid="results-table" className="table-area">
@@ -259,6 +280,8 @@ export function SearchPage() {
             rows={rows}
             onOpen={openDetails}
             onView={markViewed}
+            topOnly={topOnly}
+            onClearTopOnly={() => setTopOnly(false)}
             selectedId={selectedJob?.job_id}
             empty={loading ? "Searching LinkedIn…" : elapsedMs === null ? "Run a search to see jobs here" : "No jobs to show"}
             onExcludeCompany={excludeCompany}
@@ -283,6 +306,7 @@ export function SearchPage() {
           </div>
         )}
       </div>
+      {showExcluded && <ExcludedCompanies onClose={() => setShowExcluded(false)} />}
       <DetailsPanel
         job={selectedJob}
         onView={markViewed}

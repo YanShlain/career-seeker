@@ -142,7 +142,6 @@ textarea {
   flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.15rem 1.25rem;
-  font-size: 0.875rem;
   color: var(--ink-2);
   font-variant-numeric: tabular-nums;
 }
@@ -215,7 +214,6 @@ button.danger:hover {
   display: inline-block;
   margin-left: 0.25rem;
   padding: 0.1rem 0.45rem;
-  font-size: 0.75rem;
   font-weight: 500;
   color: #1c48b8;
   background: var(--accent-soft);
@@ -338,9 +336,13 @@ button.danger:hover {
   padding: 0 0.75rem;
   border: 1px solid var(--line-strong);
   border-radius: 999px;
-  font-size: 0.875rem;
   color: var(--ink-2);
   cursor: pointer;
+}
+
+.chips .push-right {
+  margin-left: auto;
+  height: 2rem;
 }
 
 .chip:hover {
@@ -384,7 +386,6 @@ button.danger:hover {
   gap: 1rem;
   align-items: center;
   min-height: 2rem;
-  font-size: 0.875rem;
   color: var(--ink-2);
   margin-bottom: 0.5rem;
 }
@@ -467,7 +468,6 @@ button.danger:hover {
   top: 0;
   z-index: 1;
   padding-block: 0.45rem;
-  font-size: 0.8125rem;
   font-weight: 500;
   color: var(--ink-2);
   background: #fafbfc;
@@ -597,7 +597,6 @@ td:has(> .job-sub) .position-link {
 }
 
 .job-sub {
-  font-size: 0.875rem;
   color: var(--ink-2);
 }
 
@@ -646,7 +645,6 @@ td:has(> .job-sub) .position-link {
 .status-btn {
   padding: 0.1rem 0.6rem;
   border-color: transparent;
-  font-size: 0.875rem;
   font-weight: 600;
 }
 
@@ -718,8 +716,8 @@ td:has(> .job-sub) .position-link {
 }
 
 .details-panel h3 {
+  font-size: 1rem;
   margin: 1.5rem 0 0.5rem;
-  font-size: 0.95rem;
   font-weight: 600;
 }
 
@@ -755,7 +753,6 @@ td:has(> .job-sub) .position-link {
   margin: 1rem 0 0;
   padding: 0.75rem 0.9rem;
   list-style: none;
-  font-size: 0.875rem;
   background: var(--hover);
   border-radius: 10px;
 }
@@ -776,6 +773,11 @@ td:has(> .job-sub) .position-link {
   min-width: 8rem;
 }
 
+.interview-form input[type="datetime-local"] {
+  flex: 0 0 auto;
+  width: 15rem;
+}
+
 .description {
   white-space: pre-line;
   overflow-wrap: anywhere;
@@ -792,6 +794,56 @@ td:has(> .job-sub) .position-link {
   font-size: 1.4em;
   line-height: 1;
   border: none;
+  color: var(--ink-2);
+}
+
+/* ---------- window (excluded companies) ---------- */
+
+.window {
+  width: min(32rem, calc(100vw - 2rem));
+  padding: 0;
+  border: none;
+  border-radius: 12px;
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+
+.window::backdrop {
+  background: rgba(20, 30, 50, 0.35);
+}
+
+.window-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: 75vh;
+  padding: 1.25rem 1.5rem;
+}
+
+.window h2 {
+  margin: 0 2.5rem 0.25rem 0;
+  font-size: 1.2rem;
+  font-weight: 650;
+}
+
+.excluded-list {
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.excluded-list li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.5rem 0.5rem 0.5rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.excluded-list .muted {
+  font-style: normal;
+  flex-shrink: 0;
   color: var(--ink-2);
 }
 
@@ -846,7 +898,6 @@ td:has(> .job-sub) .position-link {
 
 .menu-title {
   font-weight: 600;
-  font-size: 0.9em;
   color: var(--ink);
 }
 
@@ -862,7 +913,6 @@ td:has(> .job-sub) .position-link {
 .menu-links {
   display: flex;
   justify-content: space-between;
-  font-size: 0.9em;
 }
 
 .menu-count {

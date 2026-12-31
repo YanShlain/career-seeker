@@ -15,6 +15,9 @@ interface Props {
   /** When given, the X buttons are rendered; the promise settles when the request is done. */
   onExcludeCompany?: (row: JobRow) => Promise<void>;
   onExcludePosition?: (row: JobRow) => Promise<void>;
+  /** Show only the jobs tagged Top applicant; Clear filters calls `onClearTopOnly`. */
+  topOnly?: boolean;
+  onClearTopOnly?: () => void;
   /** Show the Date column (status change date). */
   showDate?: boolean;
 }
@@ -680,6 +683,8 @@ export function JobTable({
   empty,
   onExcludeCompany,
   onExcludePosition,
+  topOnly = false,
+  onClearTopOnly,
   showDate = false,
 }: Props) {
   const [sort, setSort] = useState<SortKey[]>([]);
@@ -690,7 +695,6 @@ export function JobTable({
   /** Per list column: the values whose checkbox is cleared. New values show up checked. */
   const [excludedValues, setExcludedValues] = useState<Record<string, Set<string>>>({});
   const [conditions, setConditions] = useState<Record<string, Condition>>({});
-  const [topOnly, setTopOnly] = useState(false);
   const [menu, setMenu] = useState<{ key: string; anchor: HTMLElement } | null>(null);
   const [pending, setPending] = useState<Set<string>>(new Set());
   const closeMenu = useCallback(() => setMenu(null), []);
@@ -821,15 +825,6 @@ export function JobTable({
   return (
     <>
       <div className="table-hint">
-        <label className="chip" title="Show only jobs where LinkedIn says you'd be a top applicant">
-          <input
-            data-testid="top-applicant-only"
-            type="checkbox"
-            checked={topOnly}
-            onChange={(e) => setTopOnly(e.target.checked)}
-          />
-          Top applicant only
-        </label>
         {filtering && (
           <span data-testid="filtered-count">
             Showing {sortedRows.length} of {rows.length}
@@ -842,7 +837,7 @@ export function JobTable({
             onClick={() => {
               setExcludedValues({});
               setConditions({});
-              setTopOnly(false);
+              onClearTopOnly?.();
             }}
           >
             Clear filters

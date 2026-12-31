@@ -72,6 +72,11 @@ class ExcludeCompanyRequest(BaseModel):
     company: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 
 
+class ExcludedCompany(BaseModel):
+    company: str
+    excluded_at: DateTime
+
+
 class ExcludePositionRequest(BaseModel):
     position_id: Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
     company: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""

@@ -128,6 +128,11 @@ export interface InterviewEvent {
   notes: string;
 }
 
+export interface ExcludedCompany {
+  company: string;
+  excluded_at: string;
+}
+
 /** Last unique values searched, newest first. */
 export interface RecentSearches {
   keywords: string[];
@@ -163,6 +168,8 @@ export const api = {
     streamSearch("/search/?load_more=true", body, onChunk, signal),
   getLastSearch: () => request<LastSearch | null>("/search/last"),
   getRecentSearches: () => request<RecentSearches>("/search/recent"),
+  /** Last excluded first. */
+  listExcludedCompanies: () => request<ExcludedCompany[]>("/exclusions/companies"),
   excludeCompany: (company: string) =>
     request<{ company: string; created: boolean }>("/exclusions/companies", {
       method: "POST",

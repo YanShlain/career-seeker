@@ -257,10 +257,11 @@ curl -s http://localhost:8000/api/v1/search/last
 
 | Method | Path | Description |
 |--------|------|-------------|
+| GET | `/exclusions/companies` | The excluded companies with their dates, last excluded first |
 | POST | `/exclusions/companies` | Hide a company (case and surrounding spaces ignored) from this and future searches |
 | POST | `/exclusions/positions` | Hide one job id from this and future searches |
 
-Both return 200 with `"created": false` when already excluded, 422 for invalid input and 503 `storage_unavailable` when the database is locked.
+Both POSTs return 200 with `"created": false` when already excluded, 422 for invalid input and 503 `storage_unavailable` when the database is locked.
 
 ```bash
 curl -s -X POST http://localhost:8000/api/v1/exclusions/companies \

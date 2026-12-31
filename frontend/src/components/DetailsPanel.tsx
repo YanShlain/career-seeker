@@ -32,8 +32,15 @@ export function cleanDescription(text: string | undefined): string {
     .trim();
 }
 
+/** Now, as a date-time input wants it: local time to the minute. */
+function localNow(): string {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
 /** Everything about one job, in a pane on the right of the table. */
 export function DetailsPanel({ job, onUpdated, onView, onClose }: Props) {
+  const [when, setWhen] = useState(localNow);
   const [notes, setNotes] = useState("");
   const [withWhom, setWithWhom] = useState("");
   const [type, setType] = useState("other");
@@ -48,17 +55,21 @@ export function DetailsPanel({ job, onUpdated, onView, onClose }: Props) {
     return () => window.removeEventListener("keydown", onKey);
   }, [job, onClose]);
 
+  const jobId = job?.job_id;
+  useEffect(() => setWhen(localNow()), [jobId]);
+
   if (!job) return null;
 
   const addInterview = async () => {
     try {
       await api.addInterview(job.job_id, {
-        datetime: new Date().toISOString(),
+        datetime: new Date(when).toISOString(),
         with_whom: withWhom,
         interview_type: type,
         notes,
       });
       setError(null);
+      setWhen(localNow());
       setNotes("");
       setWithWhom("");
       onUpdated();
@@ -78,7 +89,7 @@ export function DetailsPanel({ job, onUpdated, onView, onClose }: Props) {
   };
 
   const description = cleanDescription(job.description);
-  const interviews = job.interviews ?? [];
+  const interviews = [...(job.interviews ?? [])].sort((a, b) => Date.parse(a.datetime) - Date.parse(b.datetime));
 
   return (
     // The key puts the pane back at its top when another job is selected.
@@ -163,13 +174,20 @@ export function DetailsPanel({ job, onUpdated, onView, onClose }: Props) {
         <ul className="timeline">
           {interviews.map((ev) => (
             <li key={ev.id}>
-              {new Date(ev.datetime).toLocaleString()} — {ev.interview_type} with {ev.with_whom || "—"}:{" "}
+              {new Date(ev.datetime).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} — {ev.interview_type} with {ev.with_whom || "—"}:{" "}
               {ev.notes || "(no notes)"}
             </li>
           ))}
         </ul>
       )}
       <div className="interview-form">
+        <input
+          type="datetime-local"
+          data-testid="interview-date"
+          aria-label="Date and time"
+          value={when}
+          onChange={(e) => setWhen(e.target.value)}
+        />
         <input
           placeholder="With whom"
           aria-label="With whom"
@@ -185,7 +203,7 @@ export function DetailsPanel({ job, onUpdated, onView, onClose }: Props) {
           <option value="other">other</option>
         </select>
         <input placeholder="Notes" aria-label="Notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-        <button onClick={addInterview}>Add event</button>
+        <button onClick={addInterview} disabled={!when}>Add event</button>
       </div>
       {description && (
         <>
